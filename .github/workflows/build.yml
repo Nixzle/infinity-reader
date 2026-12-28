@@ -112,3 +112,25 @@ jobs:
             report
             emulator.log
           retention-days: 14
+
+  # Keeps the latest unsigned build and its test report on a branch of their own. One commit, replaced each time.
+  output:
+    needs: [build, device]
+    if: always() && github.event_name != 'pull_request' && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: files
+      - name: Push
+        run: |
+          rm -rf files/build/apks
+          mkdir branch && cd branch
+          mv ../files/build build; mv ../files/device-report device 2>/dev/null || true
+          git init -q -b build-output
+          git config user.name "build"; git config user.email "build@users.noreply.github.com"
+          git add -A && git commit -qm "Output of $GITHUB_SHA, run $GITHUB_RUN_NUMBER"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" build-output
