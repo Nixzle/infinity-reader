@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launch_background">#FFF5F7F6</color>
+    <color name="icon_background">#FF173F38</color>
+
+    <style name="Theme.Reader" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/launch_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- The live site follows the theme of the screen it is drawn in, so each view gets one of these. -->
+    <style name="Web.Light" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Web.Dark" parent="android:Theme.Material.NoActionBar" />
+</resources>

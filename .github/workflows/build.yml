@@ -1,0 +1,81 @@
+name: build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tools
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('gradle/**', '**/*.gradle.kts', 'gradle.properties') }}
+          restore-keys: gradle-
+      - name: Compile
+        run: ./gradlew --no-daemon --stacktrace :core:compileKotlin :app:compileDebugKotlin :app:compileDebugAndroidTestKotlin
+      - name: Core tests
+        run: ./gradlew --no-daemon :core:test
+      - name: Lint
+        run: ./gradlew --no-daemon :app:lintDebug
+      - name: Library list and known problems
+        run: |
+          ./gradlew --no-daemon :app:sbom
+          python3 tools/osv_check.py app/build/reports/sbom.json
+      - name: Debug and test builds
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Release builds with a throwaway key
+        run: |
+          # This key exists only for this run, to test installing and upgrading. It is not the owner's key.
+          export SIGNING_KEYSTORE="$RUNNER_TEMP/test.p12" SIGNING_STORE_PASSWORD=$(openssl rand -hex 16) SIGNING_KEY_ALIAS=test
+          export SIGNING_KEY_PASSWORD=$SIGNING_STORE_PASSWORD
+          keytool -genkeypair -keystore "$SIGNING_KEYSTORE" -storetype PKCS12 -storepass "$SIGNING_STORE_PASSWORD" -alias test -keyalg RSA -keysize 2048 -validity 2 -dname CN=test
+          for n in 1 2; do BUILD_NUMBER=$n ./gradlew --no-daemon :app:assembleRelease; mkdir -p release-$n; cp app/build/outputs/apk/release/app-release.apk release-$n/; done
+          rm "$SIGNING_KEYSTORE"
+      - name: Unsigned release for the owner to sign
+        run: |
+          BUILD_NUMBER=$GITHUB_RUN_NUMBER ./gradlew --no-daemon :app:assembleRelease
+          mkdir -p out/sdk out/reports
+          cp app/build/outputs/apk/release/app-release-unsigned.apk out/
+          cp app/build/reports/sbom.json out/reports/
+          cp app/build/reports/lint-results-debug.* out/reports/ || true
+          cp -r core/build/test-results out/reports/core-tests
+          cp app/build/outputs/mapping/release/mapping.txt out/reports/
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          cp "$BT/lib/apksigner.jar" out/sdk/
+          "$BT/zipalign" -c -P 16 -v 4 out/app-release-unsigned.apk | tail -1
+          "$BT/aapt2" dump badging out/app-release-unsigned.apk | tee out/reports/badging.txt | head -40
+          (cd out && sha256sum app-release-unsigned.apk | tee SHA256SUMS)
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$SDK/sdkmanager" --install "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64" > /dev/null
+          echo no | "$SDK/avdmanager" create avd -n phone -k "system-images;android-35;google_apis;x86_64" -d pixel_6 --force
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          "$ANDROID_HOME/platform-tools/adb" wait-for-device
+          timeout 300 bash -c "until [ \"\$($ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed | tr -d '\r')\" = 1 ]; do sleep 2; done"
+      - name: Device checks
+        run: tools/device_check.sh out/device
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: build
+          path: out
+          retention-days: 14

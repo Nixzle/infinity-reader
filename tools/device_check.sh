@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Runs on a connected device or emulator. Network off, so nothing here depends on or touches Reddit.
+set -uo pipefail
+OUT=${1:-device-report}; mkdir -p "$OUT/shots"
+DBG=app.infinityreader.debug; REL=app.infinityreader; ACT=app.infinityreader.MainActivity
+fail=0
+note() { echo "$*" | tee -a "$OUT/summary.txt"; }
+check() { if [ "$1" = 0 ]; then note "PASS  $2"; else note "FAIL  $2"; fail=1; fi; }
+alive() { adb shell pidof "$1" >/dev/null; }
+
+adb shell svc wifi disable; adb shell svc data disable
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+note "Device: $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $(adb shell getprop ro.build.version.sdk | tr -d '\r')), WebView $(adb shell dumpsys package com.google.android.webview | grep -m1 versionName | tr -d ' \r')"
+
+# 1. Journeys through the app
+adb install -r -g app/build/outputs/apk/debug/app-debug.apk >/dev/null; check $? "debug build installs"
+adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
+adb logcat -c
+timeout 1500 adb shell am instrument -w -r "$DBG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/instrument.txt" 2>&1
+grep -q "^OK (" "$OUT/instrument.txt"; check $? "journey tests: $(grep -E '^OK \(|^Tests run' "$OUT/instrument.txt" | tail -1 | tr -d '\r')"
+adb logcat -d > "$OUT/logcat-journeys.txt"
+adb pull "/sdcard/Android/data/$DBG/files/shots" "$OUT/" >/dev/null 2>&1
+
+# 2. The release build, which is the one people install: fresh install, then an upgrade that must keep data
+adb uninstall "$REL" >/dev/null 2>&1
+adb install release-1/app-release.apk >/dev/null; check $? "release build 1 installs"
+adb shell am start -W -n "$REL/$ACT" >/dev/null; sleep 6; alive "$REL"; check $? "release build 1 starts"
+adb shell run-as "$REL" ls >/dev/null 2>&1; [ $? -ne 0 ]; check $? "release build is not debuggable"
+adb shell input keyevent HOME; sleep 2
+adb install -r release-2/app-release.apk >/dev/null; check $? "release build 2 installs over build 1"
+adb shell dumpsys package "$REL" | grep -q "versionCode=2 "; check $? "version is now build 2"
+adb logcat -c
+adb shell am start -W -n "$REL/$ACT" >/dev/null; sleep 6; alive "$REL"; check $? "release build 2 starts after the upgrade"
+
+# 3. Links from other apps, and being stopped by the system
+adb shell am start -W -a android.intent.action.VIEW -d "https://www.reddit.com/r/space/top/?t=week" -n "$REL/$ACT" >/dev/null; sleep 4
+adb exec-out screencap -p > "$OUT/shots/release-link.png"; alive "$REL"; check $? "opens a Reddit link"
+adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "nothing_useful_here" -n "$REL/$ACT" >/dev/null; sleep 2; alive "$REL"; check $? "survives shared text with no link"
+adb shell input keyevent HOME; sleep 3; adb shell am kill "$REL"; sleep 2
+alive "$REL"; [ $? -ne 0 ]; check $? "the system stopped the app in the background"
+adb shell am start -W -n "$REL/$ACT" >/dev/null; sleep 5; alive "$REL"; check $? "comes back after being stopped"
+adb shell am send-trim-memory "$REL" RUNNING_CRITICAL 2>/dev/null; sleep 2; alive "$REL"; check $? "survives a low-memory warning"
+for r in 1 0 3 0; do adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation $r; sleep 2; done; alive "$REL"; check $? "survives turning the phone"
+adb shell wm size 1600x2200; adb shell wm density 240; sleep 4; adb exec-out screencap -p > "$OUT/shots/release-tablet.png"; alive "$REL"; check $? "survives a tablet-sized screen"
+adb shell wm size reset; adb shell wm density reset; sleep 3
+
+# 4. Random tapping
+adb shell monkey -p "$REL" --pct-syskeys 0 --pct-appswitch 2 --throttle 60 -s 20270112 4000 > "$OUT/monkey.txt" 2>&1
+grep -q "Monkey finished" "$OUT/monkey.txt"; check $? "4000 random touches"
+
+# 5. Numbers. An emulator is much slower than a phone: these are for comparing builds, not for boasting.
+adb shell am force-stop "$REL"
+for i in $(seq 1 12); do adb shell am force-stop "$REL"; sleep 1.5; adb shell am start -W -n "$REL/$ACT" | grep TotalTime | tr -dc '0-9\n'; sleep 2; done > "$OUT/cold.txt"
+for i in $(seq 1 12); do adb shell input keyevent HOME; sleep 1; adb shell am start -W -n "$REL/$ACT" | grep TotalTime | tr -dc '0-9\n'; sleep 1; done > "$OUT/warm.txt"
+med() { sort -n "$1" | awk '{a[NR]=$1} END{print (NR%2)?a[(NR+1)/2]:(a[NR/2]+a[NR/2+1])/2}'; }
+note "NUMBER cold start, median of 12: $(med "$OUT/cold.txt") ms"
+note "NUMBER warm start, median of 12: $(med "$OUT/warm.txt") ms"
+sleep 3; adb shell dumpsys meminfo "$REL" > "$OUT/meminfo.txt"; note "NUMBER memory after start: $(grep -m1 'TOTAL PSS' "$OUT/meminfo.txt" | awk '{print $3}') kB"
+note "NUMBER release file: $(stat -c %s release-2/app-release.apk) bytes"
+
+adb logcat -d > "$OUT/logcat-release.txt"
+grep -hE "FATAL EXCEPTION|ANR in $REL" -A 25 "$OUT"/logcat-*.txt > "$OUT/crashes.txt"; [ ! -s "$OUT/crashes.txt" ]; check $? "no crash or freeze in the logs"
+grep -hiE "$REL.*(cookie=|token=|password)" "$OUT"/logcat-release.txt > "$OUT/leaks.txt"; [ ! -s "$OUT/leaks.txt" ]; check $? "no cookies, tokens or passwords in the logs"
+exit $fail

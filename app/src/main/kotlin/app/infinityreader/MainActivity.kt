@@ -1,0 +1,230 @@
+package app.infinityreader
+
+import android.app.KeyguardManager
+import android.app.PictureInPictureParams
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color
+import android.hardware.biometrics.BiometricManager.Authenticators
+import android.hardware.biometrics.BiometricPrompt
+import android.os.Build
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.util.Rational
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.webkit.CookieManager
+import android.webkit.WebStorage
+import android.widget.FrameLayout
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.infinityreader.core.AppSettings
+import app.infinityreader.core.FeedRef
+import app.infinityreader.core.Links
+import app.infinityreader.core.VideoRef
+import app.infinityreader.ui.Icons
+import app.infinityreader.ui.Message
+import app.infinityreader.ui.ReaderTheme
+import app.infinityreader.ui.Shell
+import kotlinx.coroutines.delay
+import java.util.Calendar
+
+class MainActivity : ComponentActivity() {
+    private val data: AppData by lazy { (application as ReaderApp).data }
+
+    private var live by mutableStateOf<LiveWeb?>(null)
+    private var liveAddress: String? = null
+
+    /** A Reddit link from outside, waiting for the shell to show it. */
+    private var incoming by mutableStateOf<String?>(null)
+    private var leaving by mutableStateOf<String?>(null)
+    private var locked by mutableStateOf(false)
+    private var smallWindow by mutableStateOf(false)
+    private var video by mutableStateOf<VideoRef?>(null)
+    private var asking = false
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        val s = data.settings.value
+        locked = s.appLock && canLock()
+        liveAddress = state?.getString(ADDRESS)
+        if (state == null) take(intent)
+        if (state == null && s.freshGuest && !guestCleared) {
+            guestCleared = true
+            // Queued ahead of the first page load, so that load already starts clean.
+            CookieManager.getInstance().removeAllCookies(null)
+            WebStorage.getInstance().deleteAllData()
+        }
+        setContent { Root() }
+    }
+
+    @Composable
+    private fun Root() {
+        val s by data.settings.collectAsStateWithLifecycle()
+        val phoneDark = isSystemInDarkTheme()
+        var hour by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
+        LaunchedEffect(Unit) { while (true) { delay(60_000); hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY) } }
+        val dark = s.isDark(phoneDark, hour)
+
+        LaunchedEffect(dark) {
+            val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+            enableEdgeToEdge(bars, bars)
+        }
+        LaunchedEffect(s.hideInRecents) { if (s.hideInRecents) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+
+        // The page is dark or light from the moment it is made, so a change of theme makes a new one at the same address.
+        val gone = live?.crashed == true
+        LaunchedEffect(dark, gone, locked) {
+            if (locked || (live != null && live!!.dark == dark && !gone)) return@LaunchedEffect
+            startLive(dark, s)
+        }
+        LaunchedEffect(live, s) { live?.apply(s) }
+
+        ReaderTheme(s, dark) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                if (locked) {
+                    Message(Icons.Lock, "Locked", "Use your fingerprint, face or screen lock.", action = "Unlock", onAction = ::unlock)
+                    LaunchedEffect(Unit) { unlock() }
+                } else Shell(
+                    data = data, live = live, incoming = incoming, onIncomingShown = { incoming = null }, leaving = leaving, onLeavingDone = { leaving = null },
+                    onRetryLive = { startLive(dark, s) }, inSmallWindow = smallWindow, onVideo = { video = it }, onSmallWindow = ::enterSmallWindow, onOutside = ::outside,
+                )
+                live?.fullscreen?.let { Fullscreen(it) }
+            }
+        }
+    }
+
+    /** A video from the live site, over everything else. */
+    @Composable
+    private fun Fullscreen(view: android.view.View) {
+        BackHandler { live?.leaveFullscreen() }
+        SideEffect { bars(false) }
+        androidx.compose.runtime.DisposableEffect(view) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); bars(true) }
+        }
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+            AndroidView({ c -> FrameLayout(c).apply { (view.parent as? ViewGroup)?.removeView(view); addView(view, FrameLayout.LayoutParams(-1, -1)) } }, Modifier.fillMaxSize(), onRelease = { it.removeAllViews() })
+        }
+    }
+
+    private fun bars(show: Boolean) = WindowCompat.getInsetsController(window, window.decorView).run {
+        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (show) show(WindowInsetsCompat.Type.systemBars()) else hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    private fun startLive(dark: Boolean, s: AppSettings) {
+        val at = live?.url?.takeIf { it.isNotEmpty() } ?: liveAddress
+        live?.destroy()
+        live = LiveWeb.create(this, data, dark, ::leave)?.also {
+            it.apply(s)
+            it.open(at ?: Links.webUrl(FeedRef.Popular))
+        }
+    }
+
+    private fun leave(url: String) {
+        if (data.settings.value.askBeforeLeaving) leaving = url else outside(url)
+    }
+
+    private fun outside(url: String) = app.infinityreader.ui.openOutside(this, url, data.settings.value.cleanLinks)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        take(intent)
+    }
+
+    private fun take(intent: Intent?) {
+        val text = when (intent?.action) {
+            Intent.ACTION_VIEW -> intent.dataString
+            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+            else -> null
+        } ?: return
+        val link = Links.findReddit(text.take(4000))
+        if (link != null) incoming = Links.sanitize(link) else app.infinityreader.ui.toast(this, "There is no Reddit link in that")
+    }
+
+    // --- Lock ---
+
+    private fun canLock() = getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
+
+    private fun unlock() {
+        if (!canLock()) { locked = false; return }
+        if (asking) return
+        asking = true
+        val prompt = BiometricPrompt.Builder(this).setTitle("Unlock ${getString(R.string.app_name)}").apply {
+            if (Build.VERSION.SDK_INT >= 30) setAllowedAuthenticators(Authenticators.BIOMETRIC_WEAK or Authenticators.DEVICE_CREDENTIAL)
+            else @Suppress("DEPRECATION") setDeviceCredentialAllowed(true)
+        }.build()
+        prompt.authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) { asking = false; locked = false }
+            override fun onAuthenticationError(code: Int, message: CharSequence?) { asking = false }
+        })
+    }
+
+    // --- Coming and going ---
+
+    private fun enterSmallWindow() {
+        val v = video
+        val shape = if (v != null && v.width > 0) Rational(v.width, v.height) else Rational(16, 9)
+        // Android refuses shapes outside about 1:2.39 to 2.39:1.
+        val safe = if (shape.toFloat() in 0.42f..2.38f) shape else if (shape.toFloat() > 1) Rational(238, 100) else Rational(42, 100)
+        runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(safe).build()) }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (video != null || live?.fullscreen != null) enterSmallWindow()
+    }
+
+    override fun onPictureInPictureModeChanged(isIn: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isIn, newConfig)
+        smallWindow = isIn
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        live?.url?.takeIf { it.isNotEmpty() }?.let { out.putString(ADDRESS, it) }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        data.flush()
+        CookieManager.getInstance().flush()
+        if (data.settings.value.appLock && canLock() && !isInPictureInPictureMode && !isChangingConfigurations) locked = true
+    }
+
+    override fun onDestroy() {
+        live?.destroy()
+        live = null
+        super.onDestroy()
+    }
+
+    private companion object {
+        const val ADDRESS = "live"
+        var guestCleared = false
+    }
+}

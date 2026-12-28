@@ -1,0 +1,8 @@
+Infinity Reader uses these unmodified libraries under the Apache License 2.0:
+AndroidX and Jetpack Compose, Media3, Kotlin, kotlinx.coroutines, kotlinx.serialization, Coil. Gradle's wrapper is also Apache License 2.0.
+
+The Lora typeface (app/src/main/res/font/lora.ttf) is Copyright 2011 The Lora Project Authors
+(https://github.com/cyrealtype/Lora-Cyrillic), with Reserved Font Name "Lora", under the SIL Open Font License 1.1.
+The licence text is in licenses/Lora-OFL.txt.
+
+The icon, interface icons, sample posts, sample pictures, sample video and sample GIF were made for this project.
