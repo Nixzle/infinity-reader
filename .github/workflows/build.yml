@@ -60,22 +60,55 @@ jobs:
           "$BT/zipalign" -c -P 16 -v 4 out/app-release-unsigned.apk | tail -1
           "$BT/aapt2" dump badging out/app-release-unsigned.apk | tee out/reports/badging.txt | head -40
           (cd out && sha256sum app-release-unsigned.apk | tee SHA256SUMS)
-      - name: Emulator
+      - name: Files for the device job
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
-          yes | "$SDK/sdkmanager" --install "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64" > /dev/null
-          echo no | "$SDK/avdmanager" create avd -n phone -k "system-images;android-35;google_apis;x86_64" -d pixel_6 --force
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
-          "$ANDROID_HOME/platform-tools/adb" wait-for-device
-          timeout 300 bash -c "until [ \"\$($ANDROID_HOME/platform-tools/adb shell getprop sys.boot_completed | tr -d '\r')\" = 1 ]; do sleep 2; done"
-      - name: Device checks
-        run: tools/device_check.sh out/device
+          mkdir -p out/apks/app/build/outputs/apk/debug out/apks/app/build/outputs/apk/androidTest/debug
+          cp app/build/outputs/apk/debug/app-debug.apk out/apks/app/build/outputs/apk/debug/
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk out/apks/app/build/outputs/apk/androidTest/debug/
+          cp -r release-1 release-2 out/apks/
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: build
           path: out
+          retention-days: 14
+
+  device:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: build
+          path: out
+      - name: Emulator
+        timeout-minutes: 15
+        run: |
+          cp -r out/apks/. .
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin"; ADB="$ANDROID_HOME/platform-tools/adb"
+          (yes || true) | "$SDK/sdkmanager" --install "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64" | grep -v '%' || true
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$SDK/avdmanager" create avd -n phone -k "system-images;android-35;google_apis;x86_64" -d pixel_6 --force
+          echo "disk.dataPartition.size=6G" >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds; df -h / | tail -1; ls -l /dev/kvm
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
+          timeout 120 "$ADB" wait-for-device || { echo "The emulator did not start"; tail -40 emulator.log; exit 1; }
+          timeout 420 bash -c "until [ \"\$($ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')\" = 1 ]; do sleep 2; done" || { echo "Android did not finish starting"; tail -40 emulator.log; exit 1; }
+      - name: Device checks
+        timeout-minutes: 40
+        run: tools/device_check.sh report
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: device-report
+          path: |
+            report
+            emulator.log
           retention-days: 14
