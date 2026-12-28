@@ -191,7 +191,13 @@ class FeedPager(
         var stale = state.stale
         var rounds = 0
         while (fresh.size < MIN_FRESH && !end && rounds < MAX_ROUNDS) {
-            val page = provider.feed(ref, sort, time, after)
+            val page = try {
+                provider.feed(ref, sort, time, after)
+            } catch (e: ProviderException) {
+                // Keep what the earlier pages gave. The next call meets the problem again and reports it.
+                if (fresh.isEmpty()) throw e
+                break
+            }
             stale = stale || page.stale
             for (p in page.items) {
                 if (!seen.add(p.id) || p.id in hidden) continue

@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -69,6 +72,13 @@ private fun feedRoute(ref: FeedRef) = "feed?at=" + Uri.encode(Links.webUrl(ref))
 private fun feedFrom(address: String?, feeds: List<CustomFeed>): FeedRef {
     val ref = (address?.let(Links::parseReddit) as? RedditLink.ToFeed)?.ref ?: FeedRef.Popular
     return if (ref is FeedRef.Custom) feeds.firstOrNull { FeedRef.Custom(it.label, it.communities).key == ref.key }?.let { FeedRef.Custom(it.label, it.communities) } ?: ref else ref
+}
+
+/** Tabs have a fixed width, so their labels stop growing before they would be cut. The spoken name is never affected. */
+@Composable
+private fun TabLabel(text: String, most: Float) {
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(most))) { Text(text, maxLines = 1, softWrap = false) }
 }
 
 @Composable
@@ -118,7 +128,7 @@ fun Shell(
         Row(Modifier.fillMaxSize()) {
             if (wide && showTabs) NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 Spacer(Modifier.weight(1f))
-                settings.tabs.forEach { t -> NavigationRailItem(t == tab, { if (t == tab && t == Tab.LIVE) live?.toTop() else { look.buzz(); go(t) } }, { Icon(iconFor(t), null) }, label = { Text(t.label, maxLines = 1) }) }
+                settings.tabs.forEach { t -> NavigationRailItem(t == tab, { if (t == tab && t == Tab.LIVE) live?.toTop() else { look.buzz(); go(t) } }, { Icon(iconFor(t), null) }, label = { TabLabel(t.label, 1f) }) }
                 Spacer(Modifier.weight(1f))
             }
             Column(Modifier.weight(1f)) {
@@ -126,7 +136,7 @@ fun Shell(
                     Destinations(nav, start, data, live, twoPanes, inSmallWindow, library.feeds, onRetryLive, onVideo, onSmallWindow, ::openFeed, ::openLive, ::openLink)
                 }
                 if (!wide && showTabs) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                    settings.tabs.forEach { t -> NavigationBarItem(t == tab, { if (t == tab && t == Tab.LIVE) live?.toTop() else { look.buzz(); go(t) } }, { Icon(iconFor(t), null) }, label = { Text(t.label, maxLines = 1) }) }
+                    settings.tabs.forEach { t -> NavigationBarItem(t == tab, { if (t == tab && t == Tab.LIVE) live?.toTop() else { look.buzz(); go(t) } }, { Icon(iconFor(t), null) }, label = { TabLabel(t.label, if (settings.tabs.size > 4) 1f else 1.25f) }) }
                 }
             }
         }

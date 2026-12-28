@@ -209,6 +209,24 @@ class KeepingTest {
         assertTrue(s.posts.isNotEmpty()); assertTrue(s.posts.all { it.type == PostType.GIF }); assertTrue(s.hiddenTotal > 50)
     }
 
+    @Test fun aFailureHalfWayLosesNoPosts() = runBlocking {
+        var broken = true
+        val flaky = object : ContentProvider by provider {
+            override suspend fun feed(ref: FeedRef, sort: Sort, time: TimeRange, after: String?, limit: Int) = when (after) {
+                null -> Page(listOf(Post("a", "T", "x", "First"), Post("b", "T", "x", "Second")), "m1")
+                "m1" -> if (broken) throw ProviderException.Offline() else Page(listOf(Post("c", "T", "x", "Third")), null)
+                else -> error("unexpected")
+            }
+        }
+        val p = FeedPager(flaky, FeedRef.All, Sort.HOT, TimeRange.ALL, FilterRules(), emptySet(), emptySet())
+        val one = p.next(FeedState())
+        assertEquals(listOf("a", "b"), one.posts.map { it.id }); assertFalse(one.reachedEnd)
+        try { p.next(one); fail() } catch (e: ProviderException.Offline) { }
+        broken = false
+        val two = p.next(one)
+        assertEquals(listOf("a", "b", "c"), two.posts.map { it.id }); assertTrue(two.reachedEnd)
+    }
+
     @Test fun hiddenAndReadPostsStayAway() = runBlocking {
         val ids = pager(FeedRef.Popular).next(FeedState()).posts.map { it.id }
         val s = pager(FeedRef.Popular, rules = FilterRules(hideRead = true), read = setOf(ids[0]), hidden = setOf(ids[1])).next(FeedState())

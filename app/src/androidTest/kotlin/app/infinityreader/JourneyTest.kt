@@ -48,7 +48,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/** Runs on a device with its network switched off. Only invented sample posts are used. */
+/** Runs on a device with its network switched off (tools/device_check.sh refuses to start otherwise). Only invented sample posts are used. */
 @RunWith(AndroidJUnit4::class)
 class JourneyTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
@@ -224,10 +224,10 @@ class JourneyTest {
         rule.onNodeWithContentDescription("New custom feed").performClick()
         rule.onNode(isDialog()).assertExists()
         rule.onNodeWithText("Name").performTextInput("Evening")
-        rule.onAllNodes(hasText("Communities") and androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextInput("books, r/science, not a name!")
+        rule.onAllNodes(hasText("Communities") and androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextInput("books, r/science, not a name")
         rule.onNodeWithText("Some names are not valid and will be left out").assertExists()
         rule.onNodeWithText("Save").performClick()
-        rule.waitUntil(5000) { data.library.value.feeds.isNotEmpty() }
+        rule.waitUntil(5000) { data.library.value.feeds.singleOrNull()?.communities == listOf("books", "science") }
         rule.onNodeWithText("Evening").assertIsDisplayed()
         picture("communities")
     }

@@ -15,6 +15,7 @@ import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
@@ -56,6 +57,10 @@ class LiveWeb private constructor(private val activity: Activity, private val da
     var canGoBack by mutableStateOf(false)
         private set
     var failure by mutableStateOf<String?>(null)
+        private set
+
+    /** Reddit answered, but would not serve this connection. Its own page stays on screen, with a note above it. */
+    var refused by mutableStateOf(false)
         private set
 
     /** Set while a video fills the screen. */
@@ -231,6 +236,7 @@ class LiveWeb private constructor(private val activity: Activity, private val da
 
         override fun onPageStarted(view: WebView, address: String?, favicon: Bitmap?) {
             failure = null
+            refused = false
             moved(address)
             if (css.isNotEmpty() && sheet == null) view.evaluateJavascript(LiveStyle.script(css), null)
         }
@@ -254,6 +260,10 @@ class LiveWeb private constructor(private val activity: Activity, private val da
                 ERROR_FAILED_SSL_HANDSHAKE -> "The connection to Reddit was not secure, so it was stopped."
                 else -> "The page did not load."
             }
+        }
+
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, answer: WebResourceResponse) {
+            if (request.isForMainFrame && (answer.statusCode == 403 || answer.statusCode == 429)) refused = true
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {

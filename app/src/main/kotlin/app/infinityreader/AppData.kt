@@ -10,6 +10,7 @@ import app.infinityreader.core.DiskCache
 import app.infinityreader.core.FeedPager
 import app.infinityreader.core.FeedRef
 import app.infinityreader.core.FeedState
+import app.infinityreader.core.FilterRules
 import app.infinityreader.core.LibraryData
 import app.infinityreader.core.ListingProvider
 import app.infinityreader.core.LocalStore
@@ -133,7 +134,9 @@ class AppData(private val app: Application) {
     /** Open feeds keep their posts while the person is reading a thread or on another tab. */
     fun feed(ref: FeedRef, sort: Sort, time: TimeRange): FeedSession {
         val key = ref.key + "/" + sort.name + if (sort.usesTime) "/" + time.name else ""
-        val found = feeds.remove(key) ?: FeedSession(key, ref, sort, time)
+        // A feed loaded under other filters is out of date, however recent it is.
+        val rules = settings.value.filters
+        val found = feeds.remove(key)?.takeIf { it.rules == rules } ?: FeedSession(key, ref, sort, time, rules)
         feeds[key] = found
         while (feeds.size > 6) feeds.remove(feeds.keys.first())
         return found
@@ -150,7 +153,7 @@ class AppData(private val app: Application) {
 
     fun onMeteredNetwork(): Boolean = app.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
 
-    inner class FeedSession(val key: String, val ref: FeedRef, sort: Sort, time: TimeRange) {
+    inner class FeedSession(val key: String, val ref: FeedRef, sort: Sort, time: TimeRange, val rules: FilterRules) {
         private val sortBy = sort
         private val range = time
         private var pager = newPager()
@@ -158,11 +161,14 @@ class AppData(private val app: Application) {
 
         val state = MutableStateFlow(FeedState())
         val loading = MutableStateFlow(false)
+
+        /** True only while a pull to refresh is under way, not while more posts load at the end. */
+        val refreshing = MutableStateFlow(false)
         val error = MutableStateFlow<ProviderException?>(null)
 
         private fun newPager(): FeedPager {
             val lib = library.value
-            return FeedPager(provider, ref, sortBy, range, settings.value.filters, lib.read, lib.hidden)
+            return FeedPager(provider, ref, sortBy, range, rules, lib.read, lib.hidden)
         }
 
         fun more() {
@@ -173,6 +179,7 @@ class AppData(private val app: Application) {
         fun refresh() {
             job?.cancel()
             pager = newPager()
+            refreshing.value = true
             load(FeedState())
         }
 
@@ -193,6 +200,7 @@ class AppData(private val app: Application) {
                 } catch (e: ProviderException) {
                     error.value = e
                 } finally {
+                    refreshing.value = false
                     loading.value = false
                 }
             }

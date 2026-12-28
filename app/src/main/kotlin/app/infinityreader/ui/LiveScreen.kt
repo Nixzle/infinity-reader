@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -103,6 +104,10 @@ fun LiveScreen(live: LiveWeb?, data: AppData, onRetryCreate: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
         if (!look.settings.oneHanded) bar()
+        if (live.refused) Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Reddit refused this connection. A VPN or shared network can cause it.", Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            TextButton({ openOutside(context, live.url, look.settings.cleanLinks) }) { Text("Browser", color = MaterialTheme.colorScheme.onSecondaryContainer) }
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             AndroidView(
                 factory = { c ->

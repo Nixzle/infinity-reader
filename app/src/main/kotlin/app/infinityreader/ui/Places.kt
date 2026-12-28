@@ -122,7 +122,7 @@ private fun PlaceRow(title: String, detail: String?, onOpen: () -> Unit, action:
 private fun FeedEditor(feed: CustomFeed, onDismiss: () -> Unit, onDelete: () -> Unit, onSave: (CustomFeed) -> Unit) {
     var name by remember { mutableStateOf(feed.label) }
     var list by remember { mutableStateOf(feed.communities.joinToString(", ")) }
-    val names = list.split(',', ' ', '\n', '+').filter { it.isNotBlank() }
+    val names = list.split(',', '\n', '+').filter { it.isNotBlank() }
     val good = names.mapNotNull(Links::communityName).distinctBy { it.lowercase() }
     AlertDialog(
         onDismissRequest = onDismiss,

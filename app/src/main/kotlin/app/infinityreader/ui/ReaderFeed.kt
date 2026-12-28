@@ -99,6 +99,7 @@ fun ReaderFeedScreen(data: AppData, ref: FeedRef, onBack: (() -> Unit)?, onPost:
     val session = remember(ref.key, settings.feedSort, settings.feedTime, settings.filters) { data.feed(ref, settings.feedSort, settings.feedTime) }
     val state by session.state.collectAsStateWithLifecycle()
     val loading by session.loading.collectAsStateWithLifecycle()
+    val refreshing by session.refreshing.collectAsStateWithLifecycle()
     val error by session.error.collectAsStateWithLifecycle()
     var undo by remember { mutableStateOf<Pair<Post, Int>?>(null) }
 
@@ -130,7 +131,7 @@ fun ReaderFeedScreen(data: AppData, ref: FeedRef, onBack: (() -> Unit)?, onPost:
                 state.posts.isEmpty() && failed != null -> explain(failed).let { (t, b) -> Message(Icons.Reader, t, b, action = "Try again", onAction = session::refresh) }
                 state.posts.isEmpty() && state.reachedEnd && !loading -> Message(Icons.Filter, "Nothing to show", if (state.hiddenTotal > 0) "Your filters hid all ${state.hiddenTotal} posts here." else "There are no posts here yet.")
                 state.posts.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                else -> PullToRefreshBox(isRefreshing = loading && state.posts.isEmpty(), onRefresh = session::refresh) {
+                else -> PullToRefreshBox(isRefreshing = refreshing, onRefresh = session::refresh) {
                     val open: (Post) -> Unit = { p -> data.edit { LibraryEdits.opened(it, p.saved(), settings.keepHistory) }; onPost(p) }
                     when (settings.layout) {
                         FeedLayout.GALLERY -> GalleryFeed(state.posts, session::more, open, onMedia)

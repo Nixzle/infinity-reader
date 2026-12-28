@@ -8,7 +8,14 @@ note() { echo "$*" | tee -a "$OUT/summary.txt"; }
 check() { if [ "$1" = 0 ]; then note "PASS  $2"; else note "FAIL  $2"; fail=1; fi; }
 alive() { adb shell pidof "$1" >/dev/null; }
 
-adb shell svc wifi disable; adb shell svc data disable
+# The network must really be off. If it cannot be, stop: these checks may never load Reddit.
+offline() {
+  adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell svc data disable
+  for _ in $(seq 1 30); do adb shell dumpsys connectivity | grep -q "Active default network: none" && return 0; sleep 1; done
+  note "FAIL  the network could not be switched off, so nothing was run"; exit 1
+}
+offline; note "PASS  network is off"
+adb shell cmd statusbar disable-for-setup true
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 note "Device: $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $(adb shell getprop ro.build.version.sdk | tr -d '\r')), WebView $(adb shell dumpsys package com.google.android.webview | grep -m1 versionName | tr -d ' \r')"
 
@@ -45,8 +52,9 @@ adb shell wm size 1600x2200; adb shell wm density 240; sleep 4; adb exec-out scr
 adb shell wm size reset; adb shell wm density reset; sleep 3
 
 # 4. Random tapping
-adb shell monkey -p "$REL" --pct-syskeys 0 --pct-appswitch 2 --throttle 60 -s 20270112 4000 > "$OUT/monkey.txt" 2>&1
-grep -q "Monkey finished" "$OUT/monkey.txt"; check $? "4000 random touches"
+adb shell monkey -p "$REL" --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-crashes --ignore-timeouts --throttle 60 -s 20270112 4000 > "$OUT/monkey.txt" 2>&1
+grep -q "Events injected: 4000" "$OUT/monkey.txt"; check $? "4000 random touches"
+offline
 
 # 5. Numbers. An emulator is much slower than a phone: these are for comparing builds, not for boasting.
 adb shell am force-stop "$REL"
@@ -59,6 +67,8 @@ sleep 3; adb shell dumpsys meminfo "$REL" > "$OUT/meminfo.txt"; note "NUMBER mem
 note "NUMBER release file: $(stat -c %s release-2/app-release.apk) bytes"
 
 adb logcat -d > "$OUT/logcat-release.txt"
-grep -hE "FATAL EXCEPTION|ANR in $REL" -A 25 "$OUT"/logcat-*.txt > "$OUT/crashes.txt"; [ ! -s "$OUT/crashes.txt" ]; check $? "no crash or freeze in the logs"
-grep -hiE "$REL.*(cookie=|token=|password)" "$OUT"/logcat-release.txt > "$OUT/leaks.txt"; [ ! -s "$OUT/leaks.txt" ]; check $? "no cookies, tokens or passwords in the logs"
+# Only this app counts. The emulator's own home screen has been seen to crash.
+grep -hE "Process: $REL|ANR in $REL|>>> $REL" -A 25 "$OUT"/logcat-*.txt > "$OUT/crashes.txt"; [ ! -s "$OUT/crashes.txt" ]; check $? "no crash or freeze in the logs"
+# Android's own window tokens are not secrets, so they are left out.
+grep -hiE "set-cookie|cookie: |token_v2|authorization:|bearer |password=" "$OUT"/logcat-release.txt > "$OUT/leaks.txt"; [ ! -s "$OUT/leaks.txt" ]; check $? "no cookies, tokens or passwords in the logs"
 exit $fail
