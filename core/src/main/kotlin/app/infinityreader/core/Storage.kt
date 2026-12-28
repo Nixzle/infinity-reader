@@ -119,9 +119,10 @@ object LibraryEdits {
     fun toggleSaved(d: LibraryData, item: SavedItem) =
         if (d.saved.any { it.id == item.id }) d.copy(saved = d.saved.filterNot { it.id == item.id }) else d.copy(saved = listOf(item) + d.saved)
 
-    fun opened(d: LibraryData, item: SavedItem, keepHistory: Boolean): LibraryData = d.copy(
+    /** With history off, nothing about what was opened is kept, not even that it was opened. */
+    fun opened(d: LibraryData, item: SavedItem, keepHistory: Boolean): LibraryData = if (!keepHistory) d else d.copy(
         read = capped(d.read, item.id, MAX_READ),
-        history = if (keepHistory) (listOf(item) + d.history.filterNot { it.id == item.id }).take(MAX_HISTORY) else d.history,
+        history = (listOf(item) + d.history.filterNot { it.id == item.id }).take(MAX_HISTORY),
     )
 
     fun hide(d: LibraryData, id: String, hidden: Boolean) =

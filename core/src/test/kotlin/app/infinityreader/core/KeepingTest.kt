@@ -91,7 +91,7 @@ class KeepingTest {
         assertEquals(1, d.history.size); assertEquals(9L, d.history[0].at); assertEquals(listOf(CustomFeed("mine", listOf("c3"))), d.feeds)
         assertEquals(listOf(Visit("Android", 2, 2)), d.visits)
         assertTrue(LibraryEdits.toggleSaved(d, item).saved.isEmpty()); assertTrue(LibraryEdits.togglePin(d, "ANDROID").pinned.isEmpty())
-        assertTrue(LibraryEdits.opened(LibraryData(), item, false).history.isEmpty()); assertTrue(LibraryEdits.hide(d, "z", false).hidden.isEmpty())
+        assertEquals(LibraryData(), LibraryEdits.opened(LibraryData(), item, false)); assertTrue(LibraryEdits.hide(d, "z", false).hidden.isEmpty())
     }
 
     @Test fun listsHaveACeiling() {

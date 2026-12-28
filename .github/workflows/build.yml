@@ -98,7 +98,10 @@ jobs:
           echo "disk.dataPartition.size=6G" >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds; df -h / | tail -1; ls -l /dev/kvm
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
+          # The emulator runs in a group that the firewall allows to talk to this machine only. Tests must never reach Reddit.
+          sudo groupadd offline
+          for t in iptables ip6tables; do sudo $t -I OUTPUT -m owner --gid-owner offline ! -o lo -j REJECT; done
+          nohup sudo setpriv --reuid=runner --regid=offline --init-groups env HOME=/home/runner PATH="$PATH" ANDROID_HOME="$ANDROID_HOME" ANDROID_AVD_HOME="$ANDROID_AVD_HOME" "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
           timeout 120 "$ADB" wait-for-device || { echo "The emulator did not start"; tail -40 emulator.log; exit 1; }
           timeout 420 bash -c "until [ \"\$($ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')\" = 1 ]; do sleep 2; done" || { echo "Android did not finish starting"; tail -40 emulator.log; exit 1; }
       - name: Device checks

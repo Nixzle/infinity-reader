@@ -182,8 +182,8 @@ fun LibraryScreen(data: AppData, onOpen: (SavedItem) -> Unit) {
     if (asking) AlertDialog(
         onDismissRequest = { asking = false },
         title = { Text(if (tab == 0) "Remove all saved posts?" else "Clear your history?") },
-        text = { Text(if (tab == 0) "${library.saved.size} saved posts will be removed from this phone. This cannot be undone." else "The list of posts you opened will be removed from this phone. This cannot be undone.") },
-        confirmButton = { TextButton(onClick = { data.edit { if (tab == 0) it.copy(saved = emptyList()) else it.copy(history = emptyList(), read = emptySet()) }; asking = false }) { Text(if (tab == 0) "Remove all" else "Clear history", color = MaterialTheme.colorScheme.error) } },
+        text = { Text(if (tab == 0) "${library.saved.size} saved posts will be removed from this phone. This cannot be undone." else "The posts and communities you opened will be forgotten on this phone. Saved posts and pins stay. This cannot be undone.") },
+        confirmButton = { TextButton(onClick = { data.edit { if (tab == 0) it.copy(saved = emptyList()) else it.copy(history = emptyList(), read = emptySet(), visits = emptyList(), scroll = emptyMap()) }; asking = false }) { Text(if (tab == 0) "Remove all" else "Clear history", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { asking = false }) { Text("Keep") } },
     )
 }

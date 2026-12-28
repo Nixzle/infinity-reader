@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,7 @@ import app.infinityreader.core.Backup
 import app.infinityreader.core.CommentSort
 import app.infinityreader.core.FeedLayout
 import app.infinityreader.core.FilterRules
+import app.infinityreader.core.LiveStyle
 import app.infinityreader.core.OpenIn
 import app.infinityreader.core.Palette
 import app.infinityreader.core.PostType
@@ -141,14 +143,16 @@ private fun BrowsingPage(s: AppSettings, set: ((AppSettings) -> AppSettings) -> 
     Toggle("Remove tracking from links", "When you share, copy or open them", s.cleanLinks) { v -> set { it.copy(cleanLinks = v) } }
     Toggle("Ask before leaving the app", "Shows the address first", s.askBeforeLeaving) { v -> set { it.copy(askBeforeLeaving = v) } }
     SectionTitle("Video")
+    Note("On the live site these cover videos with sound. Reddit may still show silent previews.")
     Choice("Play videos by themselves", Autoplay.entries, s.autoplay, { it.label }) { v -> set { it.copy(autoplay = v) } }
-    Toggle("Data saver", "Nothing plays until you tap it", s.dataSaver) { v -> set { it.copy(dataSaver = v) } }
+    Toggle("Data saver", "Videos wait for a tap, in lower quality", s.dataSaver) { v -> set { it.copy(dataSaver = v) } }
 }
 
 @Composable
 private fun MutedPage(s: AppSettings, set: ((AppSettings) -> AppSettings) -> Unit) {
     fun f(edit: (FilterRules) -> FilterRules) = set { it.copy(filters = edit(it.filters)) }
     Note("Muted posts are hidden on this phone only. Reddit is not told. On the live site this depends on how Reddit builds its pages, so a redesign there could stop it working until the app is updated.")
+    if (LiveStyle.isFull(s.filters)) Note("Your list is longer than the live site can use. Communities, people and websites come first, then as many words as fit.")
     WordList("Words in titles", "Add * to match any ending: elect*", s.filters.keywords) { v -> f { it.copy(keywords = v) } }
     WordList("Communities", "For example r/pics", s.filters.communities) { v -> f { it.copy(communities = v) } }
     WordList("People", "For example u/name", s.filters.authors) { v -> f { it.copy(authors = v) } }
@@ -161,8 +165,8 @@ private fun PrivacyPage(s: AppSettings, set: ((AppSettings) -> AppSettings) -> U
     var erasing by remember { mutableStateOf(false) }
     Note("You browse as a guest. There is no account in this app, no advertising code and no usage reporting. Reddit's own site still sets its own cookies, as it would in a browser.")
     Toggle("New guest every time", "Clears cookies and site data when the app starts", s.freshGuest) { v -> set { it.copy(freshGuest = v) } }
-    ActionRow("Start again as a new guest", "Clears cookies and site data now") { onNewGuest(); toast(context, "Cookies and site data cleared") }
-    Toggle("Keep history", "The list of posts you opened, on this phone", s.keepHistory) { v -> set { it.copy(keepHistory = v) } }
+    ActionRow("Start again as a new guest", "Clears cookies and site data now", onClick = onNewGuest)
+    Toggle("Keep history", "Posts and communities you opened, on this phone", s.keepHistory) { v -> set { it.copy(keepHistory = v) } }
     SectionTitle("Lock")
     Toggle("Lock the app", "Uses your fingerprint, face or screen lock", s.appLock) { v ->
         if (v && context.getSystemService(KeyguardManager::class.java)?.isDeviceSecure != true) toast(context, "Set a screen lock on your phone first")
@@ -183,8 +187,9 @@ private fun PrivacyPage(s: AppSettings, set: ((AppSettings) -> AppSettings) -> U
 private fun BackupPage(data: AppData) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var target by remember { mutableStateOf<Uri?>(null) }
-    var source by remember { mutableStateOf<Uri?>(null) }
+    // Kept across the app lock, which closes while the file picker is open.
+    var target by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var source by rememberSaveable { mutableStateOf<Uri?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { target = it; problem = null }

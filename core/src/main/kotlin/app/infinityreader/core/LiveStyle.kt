@@ -7,26 +7,32 @@ package app.infinityreader.core
 object LiveStyle {
     /** What may follow a word in a title and still leave it the same word. */
     private val ENDINGS = listOf("", ",", ".", "!", "?", ":", ";", "'s", "\u2019s", ")", "\"")
-    private val OPENINGS = listOf("", "(", "\"", "'", "\u201C", "\u2018", "[")
-    private const val MAX_RULES = 400
+    private val OPENINGS = listOf("(", "\"", "'", "\u201C", "\u2018", "[")
+    private const val MAX_RULES = 4000
+
+    /** True when the list is longer than one style sheet should hold, so some words are left out. */
+    fun isFull(rules: FilterRules): Boolean = selectors(rules).size > MAX_RULES
 
     fun css(rules: FilterRules): String {
-        val selectors = ArrayList<String>()
-        for (k in rules.keywords.map { it.trim() }.filter { it.isNotEmpty() }) {
-            when {
-                k.endsWith("*") && k.length > 1 -> selectors += attribute("post-title", "*=", k.dropLast(1))
-                k.any { it.isWhitespace() } -> selectors += attribute("post-title", "*=", k)
-                else -> {
-                    ENDINGS.forEach { selectors += attribute("post-title", "~=", k + it) }
-                    OPENINGS.drop(1).forEach { selectors += attribute("post-title", "~=", it + k) }
-                }
+        val s = selectors(rules)
+        return if (s.isEmpty()) "" else s.take(MAX_RULES).joinToString(",\n") + " { display: none !important; }"
+    }
+
+    /** Communities, people and sites come first. Each is one rule, and a long word list must never push them out. */
+    private fun selectors(rules: FilterRules): List<String> {
+        val out = LinkedHashSet<String>()
+        for (c in rules.communities) Links.communityName(c)?.let { out += attribute("subreddit-prefixed-name", "=", "r/$it") }
+        for (a in rules.authors) a.trim().removePrefix("/").removePrefix("u/").takeIf { it.isNotEmpty() }?.let { out += attribute("author", "=", it) }
+        for (d in rules.domains) d.trim().removePrefix("www.").takeIf { it.isNotEmpty() }?.let { out += attribute("domain", "=", it) }
+        for (k in rules.keywords.map { it.trim() }.filter { it.isNotEmpty() }) when {
+            k.endsWith("*") && k.length > 1 -> out += attribute("post-title", "*=", k.dropLast(1))
+            k.any { it.isWhitespace() } -> out += attribute("post-title", "*=", k)
+            else -> {
+                ENDINGS.forEach { out += attribute("post-title", "~=", k + it) }
+                OPENINGS.forEach { out += attribute("post-title", "~=", it + k) }
             }
         }
-        for (c in rules.communities) Links.communityName(c)?.let { selectors += attribute("subreddit-prefixed-name", "=", "r/$it") }
-        for (a in rules.authors) a.trim().removePrefix("/").removePrefix("u/").takeIf { it.isNotEmpty() }?.let { selectors += attribute("author", "=", it) }
-        for (d in rules.domains) d.trim().removePrefix("www.").takeIf { it.isNotEmpty() }?.let { selectors += attribute("domain", "=", it) }
-        if (selectors.isEmpty()) return ""
-        return selectors.distinct().take(MAX_RULES).joinToString(",\n") + " { display: none !important; }"
+        return out.toList()
     }
 
     /** A script that adds [css] as a sheet of its own, or replaces the one it added before. */

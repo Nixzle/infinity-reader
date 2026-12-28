@@ -47,6 +47,12 @@ class LookTest {
     }
 
     @Test fun aHugeMuteListIsCapped() {
-        assertTrue(LiveStyle.css(FilterRules(keywords = List(5000) { "w$it" })).length < 60_000)
+        val huge = FilterRules(keywords = List(5000) { "w$it" }, communities = listOf("LastOne"), authors = listOf("lastperson"), domains = listOf("last.test"))
+        val css = LiveStyle.css(huge)
+        assertTrue(css.length < 300_000); assertTrue(LiveStyle.isFull(huge))
+        // However many words there are, the communities, people and sites still count.
+        assertTrue("LastOne" in css); assertTrue("lastperson" in css); assertTrue("last\\2e test" in css)
+        val ordinary = FilterRules(keywords = List(60) { "w$it" }, communities = listOf("a1"))
+        assertFalse(LiveStyle.isFull(ordinary)); assertTrue("\"w59\"" in LiveStyle.css(ordinary))
     }
 }

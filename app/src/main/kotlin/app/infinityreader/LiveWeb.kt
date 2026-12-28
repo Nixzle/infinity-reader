@@ -3,6 +3,7 @@ package app.infinityreader
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
+import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Environment
@@ -62,6 +63,7 @@ class LiveWeb private constructor(private val activity: Activity, private val da
     /** Reddit answered, but would not serve this connection. Its own page stays on screen, with a note above it. */
     var refused by mutableStateOf(false)
         private set
+    private var refusedAt: String? = null
 
     /** Set while a video fills the screen. */
     var fullscreen by mutableStateOf<View?>(null)
@@ -114,7 +116,7 @@ class LiveWeb private constructor(private val activity: Activity, private val da
 
     fun apply(s: AppSettings) {
         view.settings.textZoom = (s.textScale * activity.resources.configuration.fontScale * 100).toInt()
-        view.settings.mediaPlaybackRequiresUserGesture = s.dataSaver || s.autoplay == Autoplay.NEVER || (s.autoplay == Autoplay.WIFI && data.onMeteredNetwork())
+        view.settings.mediaPlaybackRequiresUserGesture = s.dataSaver || s.autoplay == Autoplay.NEVER || (s.autoplay == Autoplay.WIFI && data.metered.value)
         mute(s.filters)
     }
 
@@ -163,19 +165,6 @@ class LiveWeb private constructor(private val activity: Activity, private val da
 
     fun findNext(forward: Boolean) = view.findNext(forward)
 
-    /** Forgets every cookie and everything the site stored, then starts again at the front page. */
-    fun newGuest(then: () -> Unit = {}) {
-        view.stopLoading()
-        WebStorage.getInstance().deleteAllData()
-        view.clearCache(true)
-        CookieManager.getInstance().removeAllCookies {
-            CookieManager.getInstance().flush()
-            open(Links.webUrl(FeedRef.Popular))
-            view.clearHistory()
-            then()
-        }
-    }
-
     fun download(link: String, disposition: String? = null, type: String? = null) {
         if (!Links.isSafeToOpen(link)) return
         val name = URLUtil.guessFileName(link, disposition, type)
@@ -210,7 +199,7 @@ class LiveWeb private constructor(private val activity: Activity, private val da
         if (!changed) return
         when (val link = Links.parseReddit(now)) {
             is RedditLink.ToThread -> note(link, Links.titleFromUrl(now) ?: "Post")
-            is RedditLink.ToFeed -> (link.ref as? FeedRef.Sub)?.let { sub -> data.edit { LibraryEdits.visited(it, sub.name, System.currentTimeMillis()) } }
+            is RedditLink.ToFeed -> (link.ref as? FeedRef.Sub)?.let { sub -> if (data.settings.value.keepHistory) data.edit { LibraryEdits.visited(it, sub.name, System.currentTimeMillis()) } }
             else -> Unit
         }
     }
@@ -236,7 +225,8 @@ class LiveWeb private constructor(private val activity: Activity, private val da
 
         override fun onPageStarted(view: WebView, address: String?, favicon: Bitmap?) {
             failure = null
-            refused = false
+            // The refusal is reported before the page it belongs to starts.
+            refused = address != null && address == refusedAt
             moved(address)
             if (css.isNotEmpty() && sheet == null) view.evaluateJavascript(LiveStyle.script(css), null)
         }
@@ -247,6 +237,7 @@ class LiveWeb private constructor(private val activity: Activity, private val da
         }
 
         override fun onPageFinished(view: WebView, address: String?) {
+            refusedAt = null
             canGoBack = view.canGoBack()
             if (css.isNotEmpty() && sheet == null) view.evaluateJavascript(LiveStyle.script(css), null)
         }
@@ -263,7 +254,10 @@ class LiveWeb private constructor(private val activity: Activity, private val da
         }
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, answer: WebResourceResponse) {
-            if (request.isForMainFrame && (answer.statusCode == 403 || answer.statusCode == 429)) refused = true
+            if (request.isForMainFrame && (answer.statusCode == 403 || answer.statusCode == 429)) {
+                refused = true
+                refusedAt = request.url.toString()
+            }
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -295,6 +289,23 @@ class LiveWeb private constructor(private val activity: Activity, private val da
     }
 
     companion object {
+        /**
+         * Forgets every cookie and everything sites stored. Any open page must be destroyed first: a page that is
+         * still alive could write its data back, and its address would stay one Back press away.
+         */
+        fun forgetGuest(context: Context, then: () -> Unit) {
+            val asked = runCatching {
+                WebStorage.getInstance().deleteAllData()
+                WebView(context).run { clearCache(true); destroy() }
+                CookieManager.getInstance().removeAllCookies {
+                    CookieManager.getInstance().flush()
+                    then()
+                }
+            }.isSuccess
+            // Without a web component there is nothing stored to forget.
+            if (!asked) then()
+        }
+
         private val SITES = setOf("https://reddit.com", "https://*.reddit.com")
 
         /** Null when the phone has no working web component, for example while it is being updated. */

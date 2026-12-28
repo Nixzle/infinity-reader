@@ -10,11 +10,19 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -81,9 +89,10 @@ private fun TabLabel(text: String, most: Float) {
     CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(most))) { Text(text, maxLines = 1, softWrap = false) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Shell(
-    data: AppData, live: LiveWeb?, incoming: String?, onIncomingShown: () -> Unit, leaving: String?, onLeavingDone: () -> Unit,
+    data: AppData, live: LiveWeb?, liveUnavailable: Boolean, onNewGuest: () -> Unit, incoming: String?, onIncomingShown: () -> Unit, leaving: String?, onLeavingDone: () -> Unit,
     onRetryLive: () -> Unit, inSmallWindow: Boolean, onVideo: (VideoRef?) -> Unit, onSmallWindow: () -> Unit, onOutside: (String) -> Unit,
 ) {
     val settings by data.settings.collectAsStateWithLifecycle()
@@ -125,17 +134,19 @@ fun Shell(
         val wide = maxWidth >= 600.dp
         val twoPanes = maxWidth >= 840.dp
         val showTabs = tab != null && !inSmallWindow && settings.tabs.size > 1
-        Row(Modifier.fillMaxSize()) {
+        // Side buttons and camera cut-outs in landscape. Pictures and video may use the whole screen.
+        val sides = if (here?.startsWith("media") == true) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+        Row(Modifier.fillMaxSize().then(sides)) {
             if (wide && showTabs) NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 Spacer(Modifier.weight(1f))
                 settings.tabs.forEach { t -> NavigationRailItem(t == tab, { if (t == tab && t == Tab.LIVE) live?.toTop() else { look.buzz(); go(t) } }, { Icon(iconFor(t), null) }, label = { TabLabel(t.label, 1f) }) }
                 Spacer(Modifier.weight(1f))
             }
-            Column(Modifier.weight(1f)) {
+            Column(if (wide && showTabs) Modifier.weight(1f).navigationBarsPadding() else Modifier.weight(1f)) {
                 Box(Modifier.weight(1f)) {
-                    Destinations(nav, start, data, live, twoPanes, inSmallWindow, library.feeds, onRetryLive, onVideo, onSmallWindow, ::openFeed, ::openLive, ::openLink)
+                    Destinations(nav, start, data, live, liveUnavailable, onNewGuest, twoPanes, inSmallWindow, library.feeds, onRetryLive, onVideo, onSmallWindow, ::openFeed, ::openLive, ::openLink)
                 }
-                if (!wide && showTabs) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                if (!wide && showTabs && !WindowInsets.isImeVisible) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                     settings.tabs.forEach { t -> NavigationBarItem(t == tab, { if (t == tab && t == Tab.LIVE) live?.toTop() else { look.buzz(); go(t) } }, { Icon(iconFor(t), null) }, label = { TabLabel(t.label, if (settings.tabs.size > 4) 1f else 1.25f) }) }
                 }
             }
@@ -150,7 +161,7 @@ fun Shell(
 
 @Composable
 private fun Destinations(
-    nav: NavHostController, start: String, data: AppData, live: LiveWeb?, twoPanes: Boolean, inSmallWindow: Boolean, feeds: List<CustomFeed>,
+    nav: NavHostController, start: String, data: AppData, live: LiveWeb?, liveUnavailable: Boolean, onNewGuest: () -> Unit, twoPanes: Boolean, inSmallWindow: Boolean, feeds: List<CustomFeed>,
     onRetryLive: () -> Unit, onVideo: (VideoRef?) -> Unit, onSmallWindow: () -> Unit, onFeed: (FeedRef) -> Unit, onLive: (String) -> Unit, onLink: (String) -> Unit,
 ) {
     val look = LocalLook.current
@@ -182,7 +193,7 @@ private fun Destinations(
         popEnterTransition = { if (look.motion && initialState.destination.route !in TABS) fadeIn() else EnterTransition.None },
         popExitTransition = { if (look.motion && initialState.destination.route !in TABS) slideOutHorizontally { it / 5 } + fadeOut() else ExitTransition.None },
     ) {
-        composable(route(Tab.LIVE)) { LiveScreen(live, data, onRetryLive) }
+        composable(route(Tab.LIVE)) { LiveScreen(live, liveUnavailable, data, onRetryLive, onNewGuest) }
         composable(route(Tab.READER)) { feed(FeedRef.Popular, null) }
         composable(route(Tab.COMMUNITIES)) { CommunitiesScreen(data, onFeed) }
         composable(route(Tab.LIBRARY)) {
@@ -191,7 +202,7 @@ private fun Destinations(
         composable(route(Tab.SETTINGS)) { SettingsScreen(data) { nav.navigate("settings/${it.route}") } }
         composable("settings/{page}") { e ->
             val page = SettingsPage.entries.firstOrNull { it.route == e.arguments?.getString("page") } ?: SettingsPage.ABOUT
-            SettingsPageScreen(page, data, back, onOpenReader = { nav.navigate(feedRoute(FeedRef.Popular)) }, onNewGuest = { live?.newGuest() })
+            SettingsPageScreen(page, data, back, onOpenReader = { nav.navigate(feedRoute(FeedRef.Popular)) }, onNewGuest = onNewGuest)
         }
         composable("feed?at={at}") { e -> feed(remember(e, feeds) { feedFrom(e.arguments?.getString("at"), feeds) }, back) }
         composable("thread/{id}") { e -> ReaderThreadScreen(data, e.arguments?.getString("id").orEmpty(), back, media, community, onLink) }

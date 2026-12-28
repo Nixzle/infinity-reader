@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -216,8 +219,9 @@ private fun ListFeed(
             info.visibleItemsInfo.firstOrNull { v -> posts.getOrNull(v.index)?.video != null && v.offset > -v.size / 3 && v.offset + v.size * 2 / 3 < info.viewportEndOffset }?.let { posts[it.index].id }
         }
     }
-    val mayPlay = !s.dataSaver && (s.autoplay == Autoplay.ALWAYS || (s.autoplay == Autoplay.WIFI && !data.onMeteredNetwork()))
-    LazyColumn(Modifier.fillMaxSize().testTag("feed"), state = list, contentPadding = PaddingValues(bottom = 12.dp)) {
+    val metered by data.metered.collectAsStateWithLifecycle()
+    val mayPlay = !s.dataSaver && (s.autoplay == Autoplay.ALWAYS || (s.autoplay == Autoplay.WIFI && !metered))
+    LazyColumn(Modifier.fillMaxSize().testTag("feed"), state = list, contentPadding = PaddingValues(bottom = 12.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
         itemsIndexed(posts, key = { _, p -> p.id }, contentType = { _, p -> p.type }) { _, p ->
             SwipeRow(s.postSwipeStart, s.postSwipeEnd, { onAct(p, it) }) {
                 if (s.layout == FeedLayout.COMPACT) CompactPost(p, p.id in read, p.id in saved, onOpen, onMedia)
@@ -352,7 +356,8 @@ private fun ImmersiveFeed(posts: List<Post>, data: AppData, onMore: () -> Unit, 
     val s = LocalLook.current.settings
     val pager = rememberPagerState { posts.size }
     LaunchedEffect(pager.currentPage, posts.size) { if (pager.currentPage >= posts.size - 4) onMore() }
-    val mayPlay = !s.dataSaver && (s.autoplay == Autoplay.ALWAYS || (s.autoplay == Autoplay.WIFI && !data.onMeteredNetwork()))
+    val metered by data.metered.collectAsStateWithLifecycle()
+    val mayPlay = !s.dataSaver && (s.autoplay == Autoplay.ALWAYS || (s.autoplay == Autoplay.WIFI && !metered))
     VerticalPager(pager, Modifier.fillMaxSize().testTag("immersive"), key = { posts[it].id }) { i ->
         val p = posts[i]
         val picture = p.images.firstOrNull { it.url.isNotEmpty() }

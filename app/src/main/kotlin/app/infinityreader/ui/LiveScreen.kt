@@ -39,9 +39,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,6 +58,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.infinityreader.AppData
 import app.infinityreader.LiveWeb
@@ -83,8 +84,10 @@ private fun placeName(url: String, title: String, feeds: List<CustomFeed>): Stri
 }
 
 @Composable
-fun LiveScreen(live: LiveWeb?, data: AppData, onRetryCreate: () -> Unit) {
+fun LiveScreen(live: LiveWeb?, unavailable: Boolean, data: AppData, onRetryCreate: () -> Unit, onNewGuest: () -> Unit) {
     if (live == null) {
+        // For a moment at the start, and while guest data is being cleared, there is no page yet.
+        if (!unavailable) return
         Message(Icons.Loop, "The web view is not available", "Android System WebView may be updating or turned off. Check it in the Play Store, then try again.", action = "Try again", onAction = onRetryCreate)
         return
     }
@@ -100,7 +103,7 @@ fun LiveScreen(live: LiveWeb?, data: AppData, onRetryCreate: () -> Unit) {
 
     val bar: @Composable () -> Unit = {
         if (finding) FindBar(live) { finding = false; live.find("") }
-        else LiveBar(live, data, placeName(live.url, live.title, library.feeds), onChoose = { choosing = true }, onSearch = { searching = true }, onFind = { finding = true })
+        else LiveBar(live, data, placeName(live.url, live.title, library.feeds), onNewGuest, onChoose = { choosing = true }, onSearch = { searching = true }, onFind = { finding = true })
     }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
         if (!look.settings.oneHanded) bar()
@@ -109,14 +112,15 @@ fun LiveScreen(live: LiveWeb?, data: AppData, onRetryCreate: () -> Unit) {
             TextButton({ openOutside(context, live.url, look.settings.cleanLinks) }) { Text("Browser", color = MaterialTheme.colorScheme.onSecondaryContainer) }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            AndroidView(
+            // A view is made once per key. Without this, a page made for a new theme would never be shown.
+            key(live) { AndroidView(
                 factory = { c ->
                     (live.view.parent as? ViewGroup)?.removeView(live.view)
                     FrameLayout(c).apply { addView(live.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
                 },
                 modifier = Modifier.fillMaxSize().testTag("live"),
                 onRelease = { it.removeAllViews() },
-            )
+            ) }
             if (live.progress < 100) LinearProgressIndicator(progress = { live.progress / 100f }, modifier = Modifier.fillMaxWidth().height(2.dp))
             live.failure?.let { why ->
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -127,10 +131,10 @@ fun LiveScreen(live: LiveWeb?, data: AppData, onRetryCreate: () -> Unit) {
         if (look.settings.oneHanded) bar()
     }
 
-    // Stops sound and timers in the page while another tab is showing.
-    DisposableEffect(live) {
+    // Stops sound and timers in the page while another tab is showing, or the app is in the background.
+    LifecycleStartEffect(live) {
         live.view.onResume()
-        onDispose { live.view.onPause() }
+        onStopOrDispose { live.view.onPause() }
     }
 
     if (choosing) FeedChooser(live.url, data, onDismiss = { choosing = false }) { choosing = false; live.open(it) }
@@ -142,7 +146,7 @@ fun LiveScreen(live: LiveWeb?, data: AppData, onRetryCreate: () -> Unit) {
 }
 
 @Composable
-private fun LiveBar(live: LiveWeb, data: AppData, place: String, onChoose: () -> Unit, onSearch: () -> Unit, onFind: () -> Unit) {
+private fun LiveBar(live: LiveWeb, data: AppData, place: String, onNewGuest: () -> Unit, onChoose: () -> Unit, onSearch: () -> Unit, onFind: () -> Unit) {
     val context = LocalContext.current
     val look = LocalLook.current
     val library by data.library.collectAsStateWithLifecycle()
@@ -180,7 +184,7 @@ private fun LiveBar(live: LiveWeb, data: AppData, place: String, onChoose: () ->
                 item("Share link", Icons.Share) { shareLink(context, live.url, live.title, look.settings.cleanLinks) }
                 item("Copy link", Icons.Copy) { copyText(context, "Link", if (look.settings.cleanLinks) Links.sanitize(live.url) else live.url) }
                 item("Open in browser", Icons.Outside) { openOutside(context, live.url, look.settings.cleanLinks) }
-                item("Start again as a new guest", Icons.Guest) { live.newGuest { toast(context, "Cookies and site data cleared") } }
+                item("Start again as a new guest", Icons.Guest) { onNewGuest() }
             }
         }
     }

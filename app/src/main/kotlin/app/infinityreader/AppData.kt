@@ -2,6 +2,8 @@ package app.infinityreader
 
 import android.app.Application
 import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import app.infinityreader.core.AppSettings
 import app.infinityreader.core.Backup
@@ -151,7 +153,26 @@ class AppData(private val app: Application) {
 
     fun post(id: String): Post? = posts[id]
 
-    fun onMeteredNetwork(): Boolean = app.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
+    private val meteredState = MutableStateFlow(true)
+
+    /** Whether the phone is on a connection that may cost money. Follows the phone as it moves between networks. */
+    val metered: StateFlow<Boolean> = meteredState.asStateFlow()
+
+    init {
+        runCatching {
+            val networks = app.getSystemService(ConnectivityManager::class.java)!!
+            meteredState.value = networks.isActiveNetworkMetered
+            networks.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(network: Network, now: NetworkCapabilities) {
+                    meteredState.value = !now.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                }
+
+                override fun onLost(network: Network) {
+                    meteredState.value = true
+                }
+            })
+        }
+    }
 
     inner class FeedSession(val key: String, val ref: FeedRef, sort: Sort, time: TimeRange, val rules: FilterRules) {
         private val sortBy = sort

@@ -8,13 +8,13 @@ note() { echo "$*" | tee -a "$OUT/summary.txt"; }
 check() { if [ "$1" = 0 ]; then note "PASS  $2"; else note "FAIL  $2"; fail=1; fi; }
 alive() { adb shell pidof "$1" >/dev/null; }
 
-# The network must really be off. If it cannot be, stop: these checks may never load Reddit.
+# These checks may never load Reddit. Android's own switches turn themselves back on, so probe the connection itself.
 offline() {
-  adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell svc data disable
-  for _ in $(seq 1 30); do adb shell dumpsys connectivity | grep -q "Active default network: none" && return 0; sleep 1; done
-  note "FAIL  the network could not be switched off, so nothing was run"; exit 1
+  for host in 1.1.1.1 8.8.8.8; do
+    if adb shell "echo | timeout 5 nc -w 4 $host 443" >/dev/null 2>&1; then note "FAIL  the device can reach the internet, so nothing was run. Cut its connection first."; exit 1; fi
+  done
 }
-offline; note "PASS  network is off"
+offline; note "PASS  the device cannot reach the internet"
 adb shell cmd statusbar disable-for-setup true
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 note "Device: $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $(adb shell getprop ro.build.version.sdk | tr -d '\r')), WebView $(adb shell dumpsys package com.google.android.webview | grep -m1 versionName | tr -d ' \r')"
@@ -50,6 +50,10 @@ adb shell am send-trim-memory "$REL" RUNNING_CRITICAL 2>/dev/null; sleep 2; aliv
 for r in 1 0 3 0; do adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation $r; sleep 2; done; alive "$REL"; check $? "survives turning the phone"
 adb shell wm size 1600x2200; adb shell wm density 240; sleep 4; adb exec-out screencap -p > "$OUT/shots/release-tablet.png"; alive "$REL"; check $? "survives a tablet-sized screen"
 adb shell wm size reset; adb shell wm density reset; sleep 3
+
+adb shell cmd uimode night yes; sleep 5; adb exec-out screencap -p > "$OUT/shots/release-dark.png"
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | grep -q "Try again"; check $? "the Reddit tab is still drawn after the theme changes"
+adb shell cmd uimode night no; sleep 3
 
 # 4. Random tapping
 adb shell monkey -p "$REL" --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-crashes --ignore-timeouts --throttle 60 -s 20270112 4000 > "$OUT/monkey.txt" 2>&1

@@ -14,7 +14,6 @@ import android.util.Rational
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.CookieManager
-import android.webkit.WebStorage
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -34,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
@@ -66,6 +66,10 @@ class MainActivity : ComponentActivity() {
     private var video by mutableStateOf<VideoRef?>(null)
     private var asking = false
 
+    /** False while guest data is being cleared. No page is opened until that is done. */
+    private var guestReady by mutableStateOf(true)
+    private var liveUnavailable by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val state = savedInstanceState
@@ -73,12 +77,8 @@ class MainActivity : ComponentActivity() {
         locked = s.appLock && canLock()
         liveAddress = state?.getString(ADDRESS)
         if (state == null) take(intent)
-        if (state == null && s.freshGuest && !guestCleared) {
-            guestCleared = true
-            // Queued ahead of the first page load, so that load already starts clean.
-            CookieManager.getInstance().removeAllCookies(null)
-            WebStorage.getInstance().deleteAllData()
-        }
+        if (s.freshGuest && !guestCleared) forgetGuest()
+        guestCleared = true
         setContent { Root() }
     }
 
@@ -98,22 +98,25 @@ class MainActivity : ComponentActivity() {
 
         // The page is dark or light from the moment it is made, so a change of theme makes a new one at the same address.
         val gone = live?.crashed == true
-        LaunchedEffect(dark, gone, locked) {
-            if (locked || (live != null && live!!.dark == dark && !gone)) return@LaunchedEffect
+        LaunchedEffect(dark, gone, locked, guestReady) {
+            if (locked || !guestReady || (live != null && live!!.dark == dark && !gone)) return@LaunchedEffect
             startLive(dark, s)
         }
-        LaunchedEffect(live, s) { live?.apply(s) }
+        val metered by data.metered.collectAsStateWithLifecycle()
+        LaunchedEffect(live, s, metered) { live?.apply(s) }
+        val kept = rememberSaveableStateHolder()
 
         ReaderTheme(s, dark) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 if (locked) {
                     Message(Icons.Lock, "Locked", "Use your fingerprint, face or screen lock.", action = "Unlock", onAction = ::unlock)
                     LaunchedEffect(Unit) { unlock() }
-                } else Shell(
-                    data = data, live = live, incoming = incoming, onIncomingShown = { incoming = null }, leaving = leaving, onLeavingDone = { leaving = null },
+                } else kept.SaveableStateProvider("shell") { Shell(
+                    data = data, live = live, liveUnavailable = liveUnavailable, onNewGuest = ::newGuest, incoming = incoming, onIncomingShown = { incoming = null }, leaving = leaving, onLeavingDone = { leaving = null },
                     onRetryLive = { startLive(dark, s) }, inSmallWindow = smallWindow, onVideo = { video = it }, onSmallWindow = ::enterSmallWindow, onOutside = ::outside,
-                )
-                live?.fullscreen?.let { Fullscreen(it) }
+                ) }
+                // Never over the lock screen.
+                if (!locked) live?.fullscreen?.let { Fullscreen(it) }
             }
         }
     }
@@ -144,7 +147,21 @@ class MainActivity : ComponentActivity() {
             it.apply(s)
             it.open(at ?: Links.webUrl(FeedRef.Popular))
         }
+        liveUnavailable = live == null
     }
+
+    private fun forgetGuest(then: () -> Unit = {}) {
+        guestReady = false
+        live?.destroy()
+        live = null
+        liveAddress = null
+        LiveWeb.forgetGuest(this) {
+            guestReady = true
+            then()
+        }
+    }
+
+    private fun newGuest() = forgetGuest { app.infinityreader.ui.toast(this, "Cookies and site data cleared") }
 
     private fun leave(url: String) {
         if (data.settings.value.askBeforeLeaving) leaving = url else outside(url)
@@ -214,13 +231,16 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         data.flush()
-        CookieManager.getInstance().flush()
-        if (data.settings.value.appLock && canLock() && !isInPictureInPictureMode && !isChangingConfigurations) locked = true
+        // Only when a page exists: without a web component this call would crash.
+        if (live != null) runCatching { CookieManager.getInstance().flush() }
+        if (data.settings.value.appLock && canLock() && !isChangingConfigurations) locked = true
     }
 
     override fun onDestroy() {
         live?.destroy()
         live = null
+        // Leaving with Back can keep the process alive, and the next visit must still be a new guest.
+        if (isFinishing) guestCleared = false
         super.onDestroy()
     }
 
