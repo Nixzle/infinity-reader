@@ -66,8 +66,9 @@ class MainActivity : ComponentActivity() {
     private var video by mutableStateOf<VideoRef?>(null)
     private var asking = false
 
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val state = savedInstanceState
         val s = data.settings.value
         locked = s.appLock && canLock()
         liveAddress = state?.getString(ADDRESS)
@@ -200,14 +201,14 @@ class MainActivity : ComponentActivity() {
         if (video != null || live?.fullscreen != null) enterSmallWindow()
     }
 
-    override fun onPictureInPictureModeChanged(isIn: Boolean, newConfig: Configuration) {
-        super.onPictureInPictureModeChanged(isIn, newConfig)
-        smallWindow = isIn
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        smallWindow = isInPictureInPictureMode
     }
 
-    override fun onSaveInstanceState(out: Bundle) {
-        super.onSaveInstanceState(out)
-        live?.url?.takeIf { it.isNotEmpty() }?.let { out.putString(ADDRESS, it) }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        live?.url?.takeIf { it.isNotEmpty() }?.let { outState.putString(ADDRESS, it) }
     }
 
     override fun onStop() {

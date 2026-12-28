@@ -86,6 +86,11 @@ dependencies {
     implementation(libs.media3.ui)
     implementation(libs.webkit)
 
+    constraints {
+        // Media3 asks for an older Guava. This is the first version without CVE-2026-102554.
+        implementation(libs.guava)
+    }
+
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.junit)
