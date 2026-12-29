@@ -51,7 +51,7 @@ for r in 1 0 3 0; do adb shell settings put system accelerometer_rotation 0; adb
 adb shell wm size 1600x2200; adb shell wm density 240; sleep 4; adb exec-out screencap -p > "$OUT/shots/release-tablet.png"; alive "$REL"; check $? "survives a tablet-sized screen"
 adb shell wm size reset; adb shell wm density reset; sleep 3
 
-adb shell cmd uimode night yes; sleep 5; adb exec-out screencap -p > "$OUT/shots/release-dark.png"
+adb shell cmd uimode night yes; sleep 20; adb exec-out screencap -p > "$OUT/shots/release-dark.png"
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | grep -q "Try again"; check $? "the Reddit tab is still drawn after the theme changes"
 adb shell cmd uimode night no; sleep 3
 

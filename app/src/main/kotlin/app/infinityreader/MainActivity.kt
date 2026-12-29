@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startLive(dark: Boolean, s: AppSettings) {
-        val at = live?.url?.takeIf { it.isNotEmpty() } ?: liveAddress
+        val at = live?.place?.takeIf { it.isNotEmpty() } ?: liveAddress
         live?.destroy()
         live = LiveWeb.create(this, data, dark, ::leave)?.also {
             it.apply(s)
@@ -225,7 +225,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        live?.url?.takeIf { it.isNotEmpty() }?.let { outState.putString(ADDRESS, it) }
+        live?.place?.takeIf { it.isNotEmpty() }?.let { outState.putString(ADDRESS, it) }
     }
 
     override fun onStop() {

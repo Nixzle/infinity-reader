@@ -98,18 +98,18 @@ fun LiveScreen(live: LiveWeb?, unavailable: Boolean, data: AppData, onRetryCreat
     var searching by rememberSaveable { mutableStateOf(false) }
     var finding by rememberSaveable { mutableStateOf(false) }
 
-    BackHandler(enabled = live.canGoBack || live.failure != null) { live.back() }
+    BackHandler(enabled = live.canGoBack) { live.back() }
     BackHandler(enabled = finding) { finding = false; live.find("") }
 
     val bar: @Composable () -> Unit = {
         if (finding) FindBar(live) { finding = false; live.find("") }
-        else LiveBar(live, data, placeName(live.url, live.title, library.feeds), onNewGuest, onChoose = { choosing = true }, onSearch = { searching = true }, onFind = { finding = true })
+        else LiveBar(live, data, placeName(live.place, live.title, library.feeds), onNewGuest, onChoose = { choosing = true }, onSearch = { searching = true }, onFind = { finding = true })
     }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(WindowInsets.statusBars).imePadding()) {
         if (!look.settings.oneHanded) bar()
         if (live.refused) Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Reddit refused this connection. A VPN or shared network can cause it.", Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            TextButton({ openOutside(context, live.url, look.settings.cleanLinks) }) { Text("Browser", color = MaterialTheme.colorScheme.onSecondaryContainer) }
+            TextButton({ openOutside(context, live.place, look.settings.cleanLinks) }) { Text("Browser", color = MaterialTheme.colorScheme.onSecondaryContainer) }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             // A view is made once per key. Without this, a page made for a new theme would never be shown.
@@ -137,8 +137,8 @@ fun LiveScreen(live: LiveWeb?, unavailable: Boolean, data: AppData, onRetryCreat
         onStopOrDispose { live.view.onPause() }
     }
 
-    if (choosing) FeedChooser(live.url, data, onDismiss = { choosing = false }) { choosing = false; live.open(it) }
-    if (searching) SearchSheet((Links.parseReddit(live.url) as? RedditLink.ToFeed)?.ref as? FeedRef.Sub, onDismiss = { searching = false }) { searching = false; live.open(it) }
+    if (choosing) FeedChooser(live.place, data, onDismiss = { choosing = false }) { choosing = false; live.open(it) }
+    if (searching) SearchSheet((Links.parseReddit(live.place) as? RedditLink.ToFeed)?.ref as? FeedRef.Sub, onDismiss = { searching = false }) { searching = false; live.open(it) }
     live.pressedImage?.let { image ->
         PictureSheet(onDismiss = { live.pressedImage = null }, onSave = { live.download(image); live.pressedImage = null },
             onShare = { shareLink(context, image, "", look.settings.cleanLinks); live.pressedImage = null }, onCopy = { copyText(context, "Picture link", image); live.pressedImage = null })
@@ -151,7 +151,7 @@ private fun LiveBar(live: LiveWeb, data: AppData, place: String, onNewGuest: () 
     val look = LocalLook.current
     val library by data.library.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
-    val link = remember(live.url) { Links.parseReddit(live.url) }
+    val link = remember(live.place) { Links.parseReddit(live.place) }
     val thread = link as? RedditLink.ToThread
     val sub = (link as? RedditLink.ToFeed)?.ref as? FeedRef.Sub ?: thread?.community?.let { FeedRef.Sub(it) }
     val isSaved = thread != null && library.saved.any { it.id == thread.postId }
@@ -169,7 +169,7 @@ private fun LiveBar(live: LiveWeb, data: AppData, place: String, onNewGuest: () 
         if (thread != null) IconAction(if (isSaved) Icons.BookmarkFilled else Icons.Bookmark, if (isSaved) "Remove from saved" else "Save", tint = MaterialTheme.colorScheme.primary) {
             look.buzz()
             val heading = library.history.firstOrNull { it.id == thread.postId }?.title ?: live.title
-            data.edit { LibraryEdits.toggleSaved(it, SavedItem(thread.postId, heading, Links.sanitize(live.url), thread.community.orEmpty(), System.currentTimeMillis())) }
+            data.edit { LibraryEdits.toggleSaved(it, SavedItem(thread.postId, heading, Links.sanitize(live.place), thread.community.orEmpty(), System.currentTimeMillis())) }
         }
         IconAction(Icons.Search, "Search Reddit", onClick = onSearch)
         Box {
@@ -181,9 +181,9 @@ private fun LiveBar(live: LiveWeb, data: AppData, place: String, onNewGuest: () 
                 item("Back to top", Icons.Up) { live.toTop() }
                 item("Find in page", Icons.Search, onFind)
                 if (sub != null) item(if (isPinned) "Unpin r/${sub.name}" else "Pin r/${sub.name}", if (isPinned) Icons.PinFilled else Icons.Pin) { look.buzz(); data.edit { LibraryEdits.togglePin(it, sub.name) } }
-                item("Share link", Icons.Share) { shareLink(context, live.url, live.title, look.settings.cleanLinks) }
-                item("Copy link", Icons.Copy) { copyText(context, "Link", if (look.settings.cleanLinks) Links.sanitize(live.url) else live.url) }
-                item("Open in browser", Icons.Outside) { openOutside(context, live.url, look.settings.cleanLinks) }
+                item("Share link", Icons.Share) { shareLink(context, live.place, live.title, look.settings.cleanLinks) }
+                item("Copy link", Icons.Copy) { copyText(context, "Link", if (look.settings.cleanLinks) Links.sanitize(live.place) else live.place) }
+                item("Open in browser", Icons.Outside) { openOutside(context, live.place, look.settings.cleanLinks) }
                 item("Start again as a new guest", Icons.Guest) { onNewGuest() }
             }
         }

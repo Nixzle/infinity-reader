@@ -7,6 +7,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.ViewGroup
@@ -53,6 +55,12 @@ class LiveWeb private constructor(private val activity: Activity, private val da
         private set
     var title by mutableStateOf("")
         private set
+
+    /** The address that was asked for and has not answered yet. */
+    private var asked by mutableStateOf<String?>(null)
+
+    /** Where the person is, or is on the way to. */
+    val place: String get() = asked ?: url
     var progress by mutableIntStateOf(100)
         private set
     var canGoBack by mutableStateOf(false)
@@ -64,6 +72,11 @@ class LiveWeb private constructor(private val activity: Activity, private val da
     var refused by mutableStateOf(false)
         private set
     private var refusedAt: String? = null
+
+    private val clock = Handler(Looper.getMainLooper())
+
+    /** A connection can look fine and deliver nothing. A blank page for minutes would seem like a broken app. */
+    private val tooLong = Runnable { failure = "Reddit is taking a long time to answer. The connection may be weak." }
 
     /** Set while a video fills the screen. */
     var fullscreen by mutableStateOf<View?>(null)
@@ -135,12 +148,31 @@ class LiveWeb private constructor(private val activity: Activity, private val da
     fun open(address: String) {
         failure = null
         if (!Links.isReddit(address)) return
-        view.loadUrl(address.replaceFirst("http://", "https://"))
+        val target = address.replaceFirst("http://", "https://")
+        waitFor(target)
+        view.loadUrl(target)
+    }
+
+    private fun waitFor(address: String) {
+        asked = address
+        clock.removeCallbacks(tooLong)
+        clock.postDelayed(tooLong, PATIENCE)
+    }
+
+    private fun answered() {
+        asked = null
+        clock.removeCallbacks(tooLong)
     }
 
     fun reload() {
         failure = null
-        if (view.url.isNullOrEmpty()) open(url.ifEmpty { Links.webUrl(FeedRef.Popular) }) else view.reload()
+        val unanswered = asked
+        if (unanswered != null || view.url.isNullOrEmpty()) open(place.ifEmpty { Links.webUrl(FeedRef.Popular) })
+        else {
+            clock.removeCallbacks(tooLong)
+            clock.postDelayed(tooLong, PATIENCE)
+            view.reload()
+        }
     }
 
     fun back(): Boolean {
@@ -184,6 +216,7 @@ class LiveWeb private constructor(private val activity: Activity, private val da
     }
 
     fun destroy() {
+        answered()
         leaveFullscreen()
         (view.parent as? ViewGroup)?.removeView(view)
         view.stopLoading()
@@ -218,12 +251,17 @@ class LiveWeb private constructor(private val activity: Activity, private val da
                 if (request.isForMainFrame && request.hasGesture()) app.infinityreader.ui.toast(activity, "Stayed in this app")
                 return true
             }
-            if (!request.isForMainFrame || Links.isReddit(target)) return false
+            if (!request.isForMainFrame) return false
+            if (Links.isReddit(target)) {
+                waitFor(target)
+                return false
+            }
             leave(target)
             return true
         }
 
         override fun onPageStarted(view: WebView, address: String?, favicon: Bitmap?) {
+            answered()
             failure = null
             // The refusal is reported before the page it belongs to starts.
             refused = address != null && address == refusedAt
@@ -232,6 +270,7 @@ class LiveWeb private constructor(private val activity: Activity, private val da
         }
 
         override fun doUpdateVisitedHistory(view: WebView, address: String?, isReload: Boolean) {
+            answered()
             moved(address)
             canGoBack = view.canGoBack()
         }
@@ -244,6 +283,7 @@ class LiveWeb private constructor(private val activity: Activity, private val da
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (!request.isForMainFrame) return
+            answered()
             url = request.url.toString()
             failure = when (error.errorCode) {
                 ERROR_HOST_LOOKUP, ERROR_CONNECT -> "There is no connection to Reddit right now."
@@ -289,6 +329,8 @@ class LiveWeb private constructor(private val activity: Activity, private val da
     }
 
     companion object {
+        private const val PATIENCE = 15_000L
+
         /**
          * Forgets every cookie and everything sites stored. Any open page must be destroyed first: a page that is
          * still alive could write its data back, and its address would stay one Back press away.
