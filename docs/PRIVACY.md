@@ -9,9 +9,10 @@
 | Web component | No file or content access, no location, no pop-up windows, no mixed content. No bridge from page scripts to the app. Only Reddit addresses load inside; others go to the browser. |
 | Links from the page | Only http and https may leave. `intent:`, `file:`, `javascript:` and addresses with hidden user names are refused. |
 | Mute list | Turned into a style sheet with every special character escaped, so a word cannot become code. Tested with hostile input. |
+| History off | Nothing about what was opened is kept, including communities. |
 | Stored data | Settings, saved posts and history in the app's private folder. Android cloud backup is off. |
 | Backup file | AES-256-GCM, key from PBKDF2-HMAC-SHA256 with 310,000 rounds. A changed or foreign file is refused. |
 | Unencrypted traffic | Refused by the network security settings. |
-| Library problems | Each build checks shipped libraries against the OSV database. **Not run yet.** |
+| Library problems | Each build checks shipped libraries against the OSV database and stops on a finding. It found CVE-2026-102554 in Guava, now fixed. |
 
 **Known gaps.** Reddit can still recognise a guest by address and device, as it can in any browser. Data in the private folder is protected by Android, not encrypted again. No outside security review has been done.

@@ -2,7 +2,7 @@
 
 An Android app for reading Reddit as a guest. No account, no advertising code, no usage reporting.
 
-**State: 0.1.0, not yet built.** See [docs/STATUS.md](docs/STATUS.md) for exactly what has and has not been checked.
+**State: 0.1.0, built and tested on an emulator, not yet on a real phone.** See [docs/STATUS.md](docs/STATUS.md) for exactly what has and has not been checked.
 
 - **Reddit** tab: Reddit's own public website inside the app, with native controls around it: feeds, sorting, pinned communities, custom feeds, saved posts, history, muted words, clean links, find in page and an app lock.
 - **Reader** tab (off by default): the app's own feed, comments and media viewer. It shows invented sample posts, because Reddit stopped accepting new API clients on 31 October 2026.
