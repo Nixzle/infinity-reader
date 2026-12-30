@@ -2,12 +2,22 @@
 
 | | Written | Compiled | Tested | On a real phone |
 |---|---|---|---|---|
-| `core` engine | Yes | Yes | 55 tests pass | No |
-| `app` screens, native reader | Yes | Yes | 13 journeys pass on an emulator | No |
+| `core` engine | Yes | Yes | 57 tests pass | No |
+| `app` screens, native reader | Yes | Yes | 14 journeys pass on an emulator | No |
 | Live tab: controls, waiting and no-connection screens | Yes | Yes | Pass on an emulator | No |
 | Live tab: Reddit's pages | Yes | Yes | Not possible in tests | Popular loads, with Reddit's "get the app" sheet over it (0.1.0, photo of 29 December). Nothing else tried |
+| Handing places to RedReader | Yes | Yes | Pass with the real RedReader 1.27, offline | **No** |
+| RedReader showing posts and comments to a guest | Not ours | | **No**, it needs Reddit | **No** |
 | Hiding Reddit's top bar and "Open App" button | Yes | Yes | Pass on an invented page | **No** |
 | App lock, small-window video, saving pictures, backup files | Yes | Yes | **No** | **No** |
+
+## Build 0.2.0 (10)
+
+Source `df9b85f83c02`. Signed APK SHA-256 `287cffdc56cc325d79ef949b961ec46d72645cdd9a3e5d1ae171455ef3c3564e`. Same key as before.
+
+All earlier checks, and with RedReader 1.27 from F-Droid (SHA-256 `94ae92ce67a90aee4fdb05dbe2847f5eae6a312ce5fc4a1f7799e2772b797093`): a sorted feed, a custom feed, a search, a search in one community and a post each open the right screen in it; Back returns; with RedReader removed the website is used again. One check failed in run 10 because the test asked Android too early. Only the test was changed, and all 33 checks passed in run 11.
+
+The device had no internet, so RedReader stopped at its user agreement every time. Whether Reddit still serves posts and comments to guests through it has to be seen on a phone.
 
 ## Build 0.1.1 (9)
 
@@ -40,7 +50,7 @@ These compare one build with the next. They say nothing about a real phone. Scro
 
 ## Next
 
-1. Find out whether Reddit's "get the app" sheet can be closed on a phone.
+1. With RedReader on a phone: does Popular load for a guest, and do comments?
 2. Try the live tab on a real phone: the hidden top bar, sorting, search, back, full-screen video, saving a picture, muting a word.
 3. Try app lock, small-window video, and a backup made and restored.
 4. Record the phone, Android version and results here.
