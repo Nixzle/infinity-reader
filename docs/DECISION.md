@@ -25,10 +25,11 @@ Reddit's Responsible Builder Policy (updated 16 December 2026) was read directly
 
 ## The decision
 
-An original app in Kotlin and Compose, with two ways to read:
+An original app in Kotlin and Compose, with three ways to read:
 
 1. **Live site.** Reddit's public website in a locked-down web view, as a guest. The app identifies itself truthfully, reads nothing out of the page and leaves paid advertising alone. The only addition is a style sheet. It hides posts on the person's own mute list, Reddit's "Open App" button and, unless turned off, Reddit's own top bar.
-2. **Native reader.** All screens talk to one interface, `ContentProvider`. Today it is fed by `SampleSource`. An approved source would be a new `JsonSource` and one changed line in `AppData`.
+2. **RedReader, when it is installed.** Added in 0.2.0, and used first. This app is the front: feeds, sorts, custom feeds, search, saved posts, history and lock. What is chosen is handed to RedReader as an ordinary Reddit address through the entry it offers to every app, and RedReader reads it natively with its own access. This app does not use its key, read its data or contain its code. Reddit's website is not loaded.
+3. **Native reader.** All screens talk to one interface, `ContentProvider`. Today it is fed by `SampleSource`. An approved source would be a new `JsonSource` and one changed line in `AppData`.
 
 No donor code was copied. Two modules rather than many: the engine that can be tested without Android, and the app.
 
@@ -42,7 +43,9 @@ The app does not hide it or undo the scroll lock that comes with it. If it can b
 
 ## Why not build on RedReader
 
-It is the strongest alternative (see COMPARISON). Its code may be reused under GPL-3.0, but its access to Reddit may not: anyone who builds it needs a key of their own, and Reddit stopped giving those out on 31 October 2026.
+It is the strongest alternative (see COMPARISON). Its code may be reused under GPL-3.0, but its access to Reddit may not: anyone who builds it needs a key of their own, and Reddit stopped giving those out on 31 October 2026. Handing it addresses needs neither.
+
+The weak point: if RedReader loses its access, this route ends with it, and the app falls back to the website.
 
 ## Left out on purpose
 

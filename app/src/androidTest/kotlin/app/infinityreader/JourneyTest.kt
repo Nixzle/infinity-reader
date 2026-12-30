@@ -255,8 +255,9 @@ class JourneyTest {
         picture("home")
         rule.onNodeWithText("Top").performClick()
         rule.onNodeWithText("This week").performClick()
-        rule.waitForIdle()
-        assertEquals("choosing a sort opens nothing by itself", reader.packageName, frontApp())
+        // Choosing a sort opens nothing by itself. Android's first answer about which app is in front can take a moment.
+        Thread.sleep(2000)
+        waitForApp(reader.packageName)
         rule.onNodeWithText("Popular").performClick()
         waitForApp(RedReader.PACKAGE)
         InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)

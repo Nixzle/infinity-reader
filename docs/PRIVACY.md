@@ -8,6 +8,7 @@
 | Permissions | Internet, network state, biometric prompt. No storage permission. |
 | Web component | No file or content access, no location, no pop-up windows, no mixed content. No bridge from page scripts to the app. Only Reddit addresses load inside; others go to the browser. |
 | Links from the page | Only http and https may leave. `intent:`, `file:`, `javascript:` and addresses with hidden user names are refused. |
+| RedReader | When it is used, it receives the address of what was chosen, with tracking removed, and nothing else. What it does next is covered by its own privacy policy. Only real Reddit addresses are handed over. The mute list does not reach it: RedReader has its own list of blocked communities. |
 | Mute list | Turned into a style sheet with every special character escaped, so a word cannot become code. Tested with hostile input. |
 | History off | Nothing about what was opened is kept, including communities. |
 | Stored data | Settings, saved posts and history in the app's private folder. Android cloud backup is off. |
