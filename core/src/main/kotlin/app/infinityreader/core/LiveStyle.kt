@@ -1,10 +1,23 @@
 package app.infinityreader.core
 
 /**
- * Turns the person's own mute list into a style sheet for the live site, so muted posts are not drawn.
- * It only hides. It reads nothing from the page, sends nothing, and leaves advertising alone.
+ * The style sheet for the live site. It hides posts on the person's own mute list, Reddit's "Open App" button,
+ * and, if wanted, Reddit's own top bar, because this app has one already.
+ *
+ * It only hides. It reads nothing from the page, sends nothing, and leaves paid advertising alone. Reddit's
+ * "get the app" sheet is left alone too: on phones it can be how Reddit turns guests away, and that is Reddit's decision.
  */
 object LiveStyle {
+    private const val OPEN_APP = "#open-app-header-cta,\n#xpromo-small-header { display: none !important; }"
+
+    /** The rule with :has() stands alone. A browser too old for it drops that rule only, not the others. */
+    private const val TOP_BAR = "reddit-header-small,\nreddit-header-large,\nshreddit-header { display: none !important; }\n" +
+        "header:has(#open-app-header-cta) { display: none !important; }\n" +
+        ":root,\nbody,\nshreddit-app { --shreddit-header-height: 0px !important; --shreddit-header-large-height: 0px !important; }"
+
+    /** Everything the live page should have hidden under these settings. */
+    fun page(s: AppSettings): String = listOf(OPEN_APP, if (s.hideSiteBar) TOP_BAR else "", css(s.filters)).filter { it.isNotEmpty() }.joinToString("\n")
+
     /** What may follow a word in a title and still leave it the same word. */
     private val ENDINGS = listOf("", ",", ".", "!", "?", ":", ";", "'s", "\u2019s", ")", "\"")
     private val OPENINGS = listOf("(", "\"", "'", "\u201C", "\u2018", "[")

@@ -35,6 +35,16 @@ class LookTest {
         assertFalse("bad" in css); assertEquals("", LiveStyle.css(FilterRules()))
     }
 
+    @Test fun redditsBarAndAppButtonAreHiddenButItsAppSheetIsNot() {
+        val both = LiveStyle.page(AppSettings(filters = FilterRules(keywords = listOf("cat"))))
+        for (part in listOf("#open-app-header-cta", "reddit-header-small", "header:has(#open-app-header-cta)", "post-title~=\"cat\"")) assertTrue(part, part in both)
+        val kept = LiveStyle.page(AppSettings(hideSiteBar = false))
+        assertTrue("#open-app-header-cta" in kept); assertFalse("reddit-header" in kept); assertFalse("header:has" in kept)
+        // Reddit can use its sheet to turn guests away. Hiding it, or freeing the scroll it locks, would be getting round that.
+        for (css in listOf(both, kept)) for (wall in listOf("configured-xpromo", "scroll-lock", "scroll-is-blocked", "bottom-sheet")) assertFalse(wall, wall in css)
+        assertEquals(both.count { it == '{' }, both.count { it == '}' })
+    }
+
     @Test fun aMutedWordCannotBreakOutOfTheRule() {
         for (evil in listOf("\"]{}*{display:none}", "</style><script>alert(1)</script>", "\\", "a\"b", "x\u0000\u2028y*", "');alert(1);('", "}")) {
             val css = LiveStyle.css(FilterRules(keywords = listOf(evil), authors = listOf(evil), domains = listOf(evil)))

@@ -3,11 +3,13 @@ package app.infinityreader
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.infinityreader.core.AppSettings
@@ -47,6 +50,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** Runs on a device with its network switched off (tools/device_check.sh refuses to start otherwise). Only invented sample posts are used. */
 @RunWith(AndroidJUnit4::class)
@@ -230,6 +235,59 @@ class JourneyTest {
         rule.waitUntil(5000) { data.library.value.feeds.singleOrNull()?.communities == listOf("books", "science") }
         rule.onNodeWithText("Evening").assertIsDisplayed()
         picture("communities")
+    }
+
+    /** tools/device_check.sh runs this again on small screens with large and bold text. */
+    @Test fun tabLabelsAreNeverCut() {
+        for (tabs in listOf(AppSettings.DEFAULT_TABS, Tab.entries.toList())) {
+            settings { it.copy(tabs = tabs, theme = ThemeMode.DARK) }
+            for (t in tabs) {
+                val label = rule.onNode(hasText(t.label) and hasAnyAncestor(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)), useUnmergedTree = true).fetchSemanticsNode()
+                val laid = mutableListOf<TextLayoutResult>()
+                rule.runOnUiThread { label.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(laid) }
+                val r = laid.single()
+                assertFalse("${t.label} needs ${r.multiParagraph.width} px and has ${r.size.width}", r.hasVisualOverflow)
+            }
+            shootScreen("tabs-${tabs.size}-${reader.resources.configuration.screenWidthDp}dp-x${reader.resources.configuration.fontScale}")
+        }
+    }
+
+    private fun LiveWeb.ask(script: String): String {
+        val answered = CountDownLatch(1)
+        var answer = ""
+        rule.runOnUiThread { view.evaluateJavascript(script) { answer = it.trim('"'); answered.countDown() } }
+        answered.await(5, TimeUnit.SECONDS)
+        return answer
+    }
+
+    /** The page is invented, with the names Reddit is reported to use. That Reddit still uses them can only be seen on Reddit. */
+    @Test fun theStyleSheetHidesWhatItShouldAndNothingElse() {
+        val page = """<!DOCTYPE html><html><body class="rpl-scroll-lock">
+            <reddit-header-small id="bar"><header><a id="open-app-header-cta">Open App</a></header></reddit-header-small>
+            <shreddit-post id="kettle" post-title="My new kettle"></shreddit-post><shreddit-post id="other" post-title="My new teapot"></shreddit-post>
+            <configured-xpromo-modal id="sheet">Get the app</configured-xpromo-modal><script>window.ready = 1</script></body></html>"""
+        fun LiveWeb.shown(id: String) = ask("getComputedStyle(document.getElementById('$id')).display") != "none"
+        fun LiveWeb.show() {
+            rule.runOnUiThread { view.loadDataWithBaseURL("https://www.reddit.com/r/test/", page, "text/html", "utf-8", null) }
+            rule.waitUntil(20_000) { ask("window.ready === 1 && document.readyState") == "complete" }
+        }
+        var made: LiveWeb? = null
+        rule.runOnUiThread { made = LiveWeb.create(rule.activity, data, false) {} }
+        val live = made!!
+        try {
+            val muted = AppSettings(filters = FilterRules(keywords = listOf("kettle")))
+            rule.runOnUiThread { live.apply(muted) }
+            live.show()
+            assertFalse("Reddit's bar", live.shown("bar")); assertFalse("the muted post", live.shown("kettle"))
+            assertTrue("other posts", live.shown("other")); assertTrue("Reddit's app sheet is not ours to hide", live.shown("sheet"))
+            assertEquals("rpl-scroll-lock", live.ask("document.body.className"))
+            // Changed while the page is open.
+            rule.runOnUiThread { live.apply(AppSettings(hideSiteBar = false)) }
+            rule.waitUntil(5_000) { live.shown("bar") }
+            assertFalse("the Open App button", live.shown("open-app-header-cta")); assertTrue("no longer muted", live.shown("kettle"))
+        } finally {
+            rule.runOnUiThread { live.destroy() }
+        }
     }
 
     @Test fun everyThemeAndVeryLargeText() {

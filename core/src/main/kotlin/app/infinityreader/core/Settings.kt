@@ -57,6 +57,8 @@ data class AppSettings(
     val hideInRecents: Boolean = false,
     /** Forget cookies and site data each time the app is opened afresh, so every visit is a new guest. */
     val freshGuest: Boolean = false,
+    /** Reddit's website has a top bar of its own. This app's bar already does its job. */
+    val hideSiteBar: Boolean = true,
     val filters: FilterRules = FilterRules(),
 ) {
     /** Whatever was stored, the app must stay usable: numbers in range, and Settings always reachable. */
@@ -117,7 +119,7 @@ object SettingsCodec {
         put("haptics", s.haptics); put("reduceMotion", s.reduceMotion); put("oneHanded", s.oneHanded)
         put("tabs", strings(s.tabs.map { it.name })); put("startTab", s.startTab.name); put("openCommunitiesIn", s.openCommunitiesIn.name)
         put("rememberScroll", s.rememberScroll); put("keepHistory", s.keepHistory); put("cleanLinks", s.cleanLinks)
-        put("askBeforeLeaving", s.askBeforeLeaving); put("appLock", s.appLock); put("hideInRecents", s.hideInRecents); put("freshGuest", s.freshGuest)
+        put("askBeforeLeaving", s.askBeforeLeaving); put("appLock", s.appLock); put("hideInRecents", s.hideInRecents); put("freshGuest", s.freshGuest); put("hideSiteBar", s.hideSiteBar)
         put("filters", buildJsonObject {
             put("keywords", strings(s.filters.keywords)); put("communities", strings(s.filters.communities))
             put("authors", strings(s.filters.authors)); put("flairs", strings(s.filters.flairs)); put("domains", strings(s.filters.domains))
@@ -150,7 +152,7 @@ object SettingsCodec {
             rememberScroll = o.bool("rememberScroll", d.rememberScroll), keepHistory = o.bool("keepHistory", d.keepHistory),
             cleanLinks = o.bool("cleanLinks", d.cleanLinks), askBeforeLeaving = o.bool("askBeforeLeaving", d.askBeforeLeaving),
             appLock = o.bool("appLock", d.appLock), hideInRecents = o.bool("hideInRecents", d.hideInRecents),
-            freshGuest = o.bool("freshGuest", d.freshGuest),
+            freshGuest = o.bool("freshGuest", d.freshGuest), hideSiteBar = o.bool("hideSiteBar", d.hideSiteBar),
             filters = FilterRules(
                 keywords = f.list("keywords").orEmpty(), communities = f.list("communities").orEmpty(), authors = f.list("authors").orEmpty(),
                 flairs = f.list("flairs").orEmpty(), domains = f.list("domains").orEmpty(),

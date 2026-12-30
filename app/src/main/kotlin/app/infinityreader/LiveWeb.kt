@@ -34,7 +34,6 @@ import androidx.webkit.WebViewFeature
 import app.infinityreader.core.AppSettings
 import app.infinityreader.core.Autoplay
 import app.infinityreader.core.FeedRef
-import app.infinityreader.core.FilterRules
 import app.infinityreader.core.LibraryEdits
 import app.infinityreader.core.Links
 import app.infinityreader.core.LiveStyle
@@ -45,8 +44,8 @@ import app.infinityreader.core.SavedItem
  * Reddit's own public website, as a guest, in a locked-down web view.
  *
  * The page is Reddit's. The app says truthfully what it is (the web view's normal identity), reads nothing
- * out of the page, and uses no private interface. The one thing it adds is a style sheet that hides posts
- * matching the person's own mute list.
+ * out of the page, and uses no private interface. The one thing it adds is a style sheet that hides things:
+ * see [LiveStyle].
  */
 @SuppressLint("SetJavaScriptEnabled")
 class LiveWeb private constructor(private val activity: Activity, private val data: AppData, val dark: Boolean, private val leave: (String) -> Unit) {
@@ -130,11 +129,10 @@ class LiveWeb private constructor(private val activity: Activity, private val da
     fun apply(s: AppSettings) {
         view.settings.textZoom = (s.textScale * activity.resources.configuration.fontScale * 100).toInt()
         view.settings.mediaPlaybackRequiresUserGesture = s.dataSaver || s.autoplay == Autoplay.NEVER || (s.autoplay == Autoplay.WIFI && data.metered.value)
-        mute(s.filters)
+        style(LiveStyle.page(s))
     }
 
-    private fun mute(rules: FilterRules) {
-        val next = LiveStyle.css(rules)
+    private fun style(next: String) {
         if (next == css) return
         css = next
         val script = LiveStyle.script(css)

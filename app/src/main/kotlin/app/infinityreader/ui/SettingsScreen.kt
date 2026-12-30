@@ -133,6 +133,7 @@ private fun LookPage(s: AppSettings, set: ((AppSettings) -> AppSettings) -> Unit
 @Composable
 private fun BrowsingPage(s: AppSettings, set: ((AppSettings) -> AppSettings) -> Unit) {
     Toggle("One-handed bar", "Moves the feed bar to the bottom of the screen", s.oneHanded) { v -> set { it.copy(oneHanded = v) } }
+    Toggle("Hide Reddit's own top bar", "This app's bar already has search and a menu", s.hideSiteBar) { v -> set { it.copy(hideSiteBar = v) } }
     SectionTitle("Tabs")
     Tab.entries.filter { it != Tab.SETTINGS }.forEach { t ->
         CheckRow(if (t == Tab.READER) "Reader (sample posts)" else t.label, t in s.tabs) { on -> set { c -> c.copy(tabs = Tab.entries.filter { if (it == t) on else it in c.tabs }) } }

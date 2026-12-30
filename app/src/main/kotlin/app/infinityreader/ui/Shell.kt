@@ -44,7 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -82,11 +84,24 @@ private fun feedFrom(address: String?, feeds: List<CustomFeed>): FeedRef {
     return if (ref is FeedRef.Custom) feeds.firstOrNull { FeedRef.Custom(it.label, it.communities).key == ref.key }?.let { FeedRef.Custom(it.label, it.communities) } ?: ref else ref
 }
 
-/** Tabs have a fixed width, so their labels stop growing before they would be cut. The spoken name is never affected. */
+/** How large tab labels may be: the phone's own text size, or whatever lets the longest one fit in [room]. All tabs share it. */
 @Composable
-private fun TabLabel(text: String, most: Float) {
+private fun labelScale(tabs: List<Tab>, room: Dp): Float {
     val d = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(most))) { Text(text, maxLines = 1, softWrap = false) }
+    val style = MaterialTheme.typography.labelMedium
+    val measurer = rememberTextMeasurer()
+    return remember(tabs, room, d, style, measurer) {
+        val plain = Density(d.density, 1f)
+        val widest = tabs.maxOf { measurer.measure(it.label, style, softWrap = false, maxLines = 1, density = plain).size.width }
+        minOf(d.fontScale, 1.25f, with(plain) { room.toPx() } / widest)
+    }
+}
+
+/** The spoken name is never affected by [scale]. */
+@Composable
+private fun TabLabel(text: String, scale: Float) {
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density, scale)) { Text(text, maxLines = 1, softWrap = false) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -138,16 +153,21 @@ fun Shell(
         val sides = if (here?.startsWith("media") == true) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         Row(Modifier.fillMaxSize().then(sides)) {
             if (wide && showTabs) NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                val scale = labelScale(settings.tabs, 74.dp)
                 Spacer(Modifier.weight(1f))
-                settings.tabs.forEach { t -> NavigationRailItem(t == tab, { if (t == tab && t == Tab.LIVE) live?.toTop() else { look.buzz(); go(t) } }, { Icon(iconFor(t), null) }, label = { TabLabel(t.label, 1f) }) }
+                settings.tabs.forEach { t -> NavigationRailItem(t == tab, { if (t == tab && t == Tab.LIVE) live?.toTop() else { look.buzz(); go(t) } }, { Icon(iconFor(t), null) }, label = { TabLabel(t.label, scale) }) }
                 Spacer(Modifier.weight(1f))
             }
             Column(if (wide && showTabs) Modifier.weight(1f).navigationBarsPadding() else Modifier.weight(1f)) {
                 Box(Modifier.weight(1f)) {
                     Destinations(nav, start, data, live, liveUnavailable, onNewGuest, twoPanes, inSmallWindow, library.feeds, onRetryLive, onVideo, onSmallWindow, ::openFeed, ::openLive, ::openLink)
                 }
-                if (!wide && showTabs && !WindowInsets.isImeVisible) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                    settings.tabs.forEach { t -> NavigationBarItem(t == tab, { if (t == tab && t == Tab.LIVE) live?.toTop() else { look.buzz(); go(t) } }, { Icon(iconFor(t), null) }, label = { TabLabel(t.label, if (settings.tabs.size > 4) 1f else 1.25f) }) }
+                if (!wide && showTabs && !WindowInsets.isImeVisible) BoxWithConstraints {
+                    // Tabs share the width and keep 8 dp between them. The other 4 dp is so that rounding never cuts a letter.
+                    val scale = labelScale(settings.tabs, maxWidth / settings.tabs.size - 12.dp)
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                        settings.tabs.forEach { t -> NavigationBarItem(t == tab, { if (t == tab && t == Tab.LIVE) live?.toTop() else { look.buzz(); go(t) } }, { Icon(iconFor(t), null) }, label = { TabLabel(t.label, scale) }) }
+                    }
                 }
             }
         }

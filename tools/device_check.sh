@@ -25,6 +25,15 @@ adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.
 adb logcat -c
 timeout 1500 adb shell am instrument -w -r "$DBG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/instrument.txt" 2>&1
 grep -q "^OK (" "$OUT/instrument.txt"; check $? "journey tests: $(grep -E '^OK \(|^Tests run' "$OUT/instrument.txt" | tail -1 | tr -d '\r')"
+# A phone with a narrow screen, or with large and bold text, has less room for the tab names. "density text bold"
+adb shell cmd uimode night no >/dev/null
+for small in "480 1.0 0" "480 1.3 300" "540 1.3 300" "540 2.0 0"; do
+  set -- $small
+  adb shell wm density $1; adb shell settings put system font_scale $2; adb shell settings put secure font_weight_adjustment $3; sleep 4
+  timeout 300 adb shell am instrument -w -r -e class app.infinityreader.JourneyTest#tabLabelsAreNeverCut "$DBG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/tabs-$1-$2.txt" 2>&1
+  grep -q "^OK (1 test)" "$OUT/tabs-$1-$2.txt"; check $? "tab names fit: density $1, text $2, extra weight $3"
+done
+adb shell wm density reset; adb shell settings put system font_scale 1.0; adb shell settings put secure font_weight_adjustment 0; sleep 4
 adb logcat -d > "$OUT/logcat-journeys.txt"
 adb pull "/sdcard/Android/data/$DBG/files/shots" "$OUT/" >/dev/null 2>&1
 

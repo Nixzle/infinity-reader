@@ -25,7 +25,7 @@ class KeepingTest {
     private val changed = AppSettings(
         theme = ThemeMode.SCHEDULE, darkFromHour = 21, amoled = true, palette = Palette.CLAY, textScale = 1.2f, layout = FeedLayout.IMMERSIVE,
         postSwipeStart = SwipeAction.SHARE, commentIndent = 20, autoplay = Autoplay.NEVER, playbackSpeed = 1.5f, tabs = listOf(Tab.READER, Tab.SETTINGS), startTab = Tab.READER,
-        appLock = true, freshGuest = true, filters = FilterRules(keywords = listOf("a", "b c"), hiddenTypes = setOf(PostType.GIF), hideNsfw = false, hideRead = true),
+        appLock = true, freshGuest = true, hideSiteBar = false, filters = FilterRules(keywords = listOf("a", "b c"), hiddenTypes = setOf(PostType.GIF), hideNsfw = false, hideRead = true),
     )
 
     @Test fun settingsSurviveARoundTrip() = assertEquals(changed, SettingsCodec.fromJson(SettingsCodec.toJson(changed)))

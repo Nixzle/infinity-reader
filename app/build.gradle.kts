@@ -15,7 +15,7 @@ android {
         targetSdk = 36
         // CI may raise the build number to test an upgrade; the name follows the changelog.
         versionCode = (System.getenv("BUILD_NUMBER") ?: "1").toInt()
-        versionName = "0.1.0"
+        versionName = "0.1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
