@@ -1,12 +1,19 @@
-# Status, 29 December 2026
+# Status, 30 December 2026
 
 | | Written | Compiled | Tested | On a real phone |
 |---|---|---|---|---|
-| `core` engine | Yes | Yes | 54 tests pass | No |
-| `app` screens, native reader | Yes | Yes | 11 journeys pass on an emulator | No |
+| `core` engine | Yes | Yes | 55 tests pass | No |
+| `app` screens, native reader | Yes | Yes | 13 journeys pass on an emulator | No |
 | Live tab: controls, waiting and no-connection screens | Yes | Yes | Pass on an emulator | No |
-| Live tab: **Reddit's pages loading and working** | Yes | Yes | **No** | **No** |
+| Live tab: Reddit's pages | Yes | Yes | Not possible in tests | Popular loads, with Reddit's "get the app" sheet over it (0.1.0, photo of 29 December). Nothing else tried |
+| Hiding Reddit's top bar and "Open App" button | Yes | Yes | Pass on an invented page | **No** |
 | App lock, small-window video, saving pictures, backup files | Yes | Yes | **No** | **No** |
+
+## Build 0.1.1 (9)
+
+Source `ce44a0650c14`. Signed APK SHA-256 `c3903e2beba62b77cdf8bc24fc12b218624fac123f0aa2af0bcdc0813082b6a9`. Same key as 0.1.0, so it installs over it.
+
+The same checks as 0.1.0, all passed, and tab names measured at 320 and 360 dp with large and bold text. Before this build "Communities" could grow to about 287 px in a space of 252 px. On the emulator: cold start 524 ms, warm start 77 ms, memory 65 MB. An earlier run of the same app code gave 912 and 376 ms, so these numbers move a lot between runs.
 
 ## Build 0.1.0 (7)
 
@@ -33,6 +40,7 @@ These compare one build with the next. They say nothing about a real phone. Scro
 
 ## Next
 
-1. Try the live tab on a real phone: Popular, sorting, search, back, full-screen video, saving a picture, muting a word.
-2. Try app lock, small-window video, and a backup made and restored.
-3. Record the phone, Android version and results here.
+1. Find out whether Reddit's "get the app" sheet can be closed on a phone.
+2. Try the live tab on a real phone: the hidden top bar, sorting, search, back, full-screen video, saving a picture, muting a word.
+3. Try app lock, small-window video, and a backup made and restored.
+4. Record the phone, Android version and results here.

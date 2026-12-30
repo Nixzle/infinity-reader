@@ -2,7 +2,7 @@
 
 Versions are MAJOR.MINOR.PATCH. The build number rises with every release and is never reused.
 
-## 0.1.1 (30 December 2026)
+## 0.1.1, build 9 (30 December 2026)
 
 - Reddit's own top bar is hidden on the live site, because this app has one already. Settings, Browsing turns it back on.
 - Reddit's "Open App" button is hidden.
