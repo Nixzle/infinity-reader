@@ -1,0 +1,38 @@
+PASS  the device cannot reach the internet
+Device: sdk_gphone64_x86_64, Android 15 (API 35), WebView versionName=124.0.6367.219
+PASS  debug build installs
+PASS  journey tests: OK (14 tests)
+PASS  tab names fit: density 480, text 1.0, extra weight 0
+PASS  tab names fit: density 480, text 1.3, extra weight 300
+PASS  tab names fit: density 540, text 1.3, extra weight 300
+PASS  tab names fit: density 540, text 2.0, extra weight 0
+PASS  RedReader versionName=1.27 installs
+PASS  places chosen in the app open in RedReader, and Back returns
+PASS  release build 1 installs
+PASS  release build 1 starts
+PASS  release build is not debuggable
+PASS  release build 2 installs over build 1
+PASS  version is now build 2
+PASS  release build 2 starts after the upgrade
+PASS  in RedReader: Popular, top this week
+PASS  in RedReader: a custom feed
+PASS  in RedReader: a search
+PASS  in RedReader: a search in one community
+PASS  in RedReader: a post
+PASS  RedReader is removed
+PASS  without RedReader the website is used again
+PASS  opens a Reddit link
+PASS  survives shared text with no link
+PASS  the system stopped the app in the background
+PASS  comes back after being stopped
+PASS  survives a low-memory warning
+PASS  survives turning the phone
+PASS  survives a tablet-sized screen
+PASS  the Reddit tab is still drawn after the theme changes
+PASS  4000 random touches
+NUMBER cold start, median of 12: 596 ms
+NUMBER warm start, median of 12: 234 ms
+NUMBER memory after start: 65037 kB
+NUMBER release file: 5503762 bytes
+PASS  no crash or freeze in the logs
+PASS  no cookies, tokens or passwords in the logs

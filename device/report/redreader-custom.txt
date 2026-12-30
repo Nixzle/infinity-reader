@@ -1,0 +1,7 @@
+text="space+science"
+text="space+science"
+text="reddit.com/r/space+science/new"
+text="Reddit user agreement not accepted"
+text="If you wish to access content through the Reddit API, please accept their user agreement."
+text="VIEW AGREEMENT"
+text="DETAILS"

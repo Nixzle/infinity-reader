@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.infinityreader.core.KeepingTest" tests="27" skipped="0" failures="0" errors="0" timestamp="2026-12-30T03:40:46.401Z" hostname="runnervmee2he" time="1.545">
+  <properties/>
+  <testcase name="damagedValuesFallBackOneByOne" classname="app.infinityreader.core.KeepingTest" time="0.051"/>
+  <testcase name="shortFailuresAreRetriedWithGrowingPauses" classname="app.infinityreader.core.KeepingTest" time="0.035"/>
+  <testcase name="oldSettingsAreCarriedOver" classname="app.infinityreader.core.KeepingTest" time="0.002"/>
+  <testcase name="darkByTheClock" classname="app.infinityreader.core.KeepingTest" time="0.001"/>
+  <testcase name="tamperedOrForeignFilesAreRefused" classname="app.infinityreader.core.KeepingTest" time="0.535"/>
+  <testcase name="whatWasOpenedInRedReaderIsRemembered" classname="app.infinityreader.core.KeepingTest" time="0.007"/>
+  <testcase name="libraryRoundTripAndEdits" classname="app.infinityreader.core.KeepingTest" time="0.002"/>
+  <testcase name="aServiceThatRepeatsItsMarkerCannotLoopForEver" classname="app.infinityreader.core.KeepingTest" time="0.008"/>
+  <testcase name="permanentFailuresAreNotRetried" classname="app.infinityreader.core.KeepingTest" time="0.002"/>
+  <testcase name="frequentFavoursRecent" classname="app.infinityreader.core.KeepingTest" time="0.001"/>
+  <testcase name="everySampleThreadOpens" classname="app.infinityreader.core.KeepingTest" time="0.495"/>
+  <testcase name="nothingInTheSampleIsRealOrLive" classname="app.infinityreader.core.KeepingTest" time="0.012"/>
+  <testcase name="listsHaveACeiling" classname="app.infinityreader.core.KeepingTest" time="0.006"/>
+  <testcase name="storeOpensWhateverIsOnDisk" classname="app.infinityreader.core.KeepingTest" time="0.009"/>
+  <testcase name="neverMoreThanTheAllowedRequestsInAnyMinute" classname="app.infinityreader.core.KeepingTest" time="0.002"/>
+  <testcase name="settingsSurviveARoundTrip" classname="app.infinityreader.core.KeepingTest" time="0.001"/>
+  <testcase name="feedKeepsLoadingWhenAWholePageIsFiltered" classname="app.infinityreader.core.KeepingTest" time="0.008"/>
+  <testcase name="aFailureHalfWayLosesNoPosts" classname="app.infinityreader.core.KeepingTest" time="0.002"/>
+  <testcase name="offlineShowsTheLastAnswerAndSaysSo" classname="app.infinityreader.core.KeepingTest" time="0.005"/>
+  <testcase name="aDamagedFileFallsBackToThePreviousOne" classname="app.infinityreader.core.KeepingTest" time="0.011"/>
+  <testcase name="aHalfFinishedSaveIsIgnored" classname="app.infinityreader.core.KeepingTest" time="0.008"/>
+  <testcase name="cacheDropsDamagedEntriesAndStaysSmall" classname="app.infinityreader.core.KeepingTest" time="0.01"/>
+  <testcase name="pagingReachesTheEndWithoutRepeats" classname="app.infinityreader.core.KeepingTest" time="0.053"/>
+  <testcase name="hiddenAndReadPostsStayAway" classname="app.infinityreader.core.KeepingTest" time="0.003"/>
+  <testcase name="settingsTabCanNeverBeLost" classname="app.infinityreader.core.KeepingTest" time="0.001"/>
+  <testcase name="slowDownIsObeyedWithoutAskingAgain" classname="app.infinityreader.core.KeepingTest" time="0.003"/>
+  <testcase name="backupOpensOnlyWithItsPassword" classname="app.infinityreader.core.KeepingTest" time="0.265"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

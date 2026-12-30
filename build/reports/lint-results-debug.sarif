@@ -1,0 +1,971 @@
+{
+    "$schema" : "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+    "version" : "2.1.0",
+    "runs" : [
+        {
+            "tool": {
+                "driver": {
+                    "name": "Android Lint",
+                    "fullName": "Android Lint (in gradle)",
+                    "version": "9.3.0",
+                    "semanticVersion": "9.3.0",
+                    "organization": "Google",
+                    "informationUri": "https://developer.android.com/studio/write/lint",
+                    "fullDescription": {
+                        "text": "Static analysis originally for Android source code but now performing general analysis"
+                    },
+                    "language": "en-US",
+                    "rules": [
+                        {
+                            "id": "AppLinkWarning",
+                            "shortDescription": {
+                                "text": "App Link warning"
+                            },
+                            "fullDescription": {
+                                "text": "From Android 12, intent filters that use the HTTP and HTTPS schemes will no longer               bring the user to your app when the user clicks a link, unless the intent filter is               an Android App Link. Such intent filters must include certain elements, and at least               one Android App Link for each domain must have android:autoVerify=\"true\" to verify               ownership of the domain. We recommend adding android:autoVerify=\"true\" to any intent               filter that is intended to be an App Link, in case the other App Links are modified.",
+                                "markdown": "From Android 12, intent filters that use the HTTP and HTTPS schemes will no longer               bring the user to your app when the user clicks a link, unless the intent filter is               an Android App Link. Such intent filters must include certain elements, and at least               one Android App Link for each domain must have `android:autoVerify=\"true\"` to verify               ownership of the domain. We recommend adding `android:autoVerify=\"true\"` to any intent               filter that is intended to be an App Link, in case the other App Links are modified."
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 60
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Correctness"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "AutoboxingStateCreation",
+                            "shortDescription": {
+                                "text": "State<T> will autobox values assigned to this state. Use a specialized state type instead.",
+                                "markdown": "`State<T>` will autobox values assigned to this state. Use a specialized state type instead."
+                            },
+                            "fullDescription": {
+                                "text": "Calling mutableStateOf<T>() when T is either backed by a primitive type on the JVM or is a value class results in a state implementation that requires all state values to be boxed. This usually causes an additional allocation for each state write, and adds some additional work to auto-unbox values when reading the value of the state. Instead, prefer to use a specialized primitive state implementation for Int, Long, Float, and Double when the state does not need to track null values and does not override the default SnapshotMutationPolicy. See mutableIntStateOf(), mutableLongStateOf(), mutableFloatStateOf(), and mutableDoubleStateOf() for more information.",
+                                "markdown": "Calling `mutableStateOf<T>()` when `T` is either backed by a primitive type on the JVM or is a value class results in a state implementation that requires all state values to be boxed. This usually causes an additional allocation for each state write, and adds some additional work to auto-unbox values when reading the value of the state. Instead, prefer to use a specialized primitive state implementation for `Int`, `Long`, `Float`, and `Double` when the state does not need to track null values and does not override the default `SnapshotMutationPolicy`. See `mutableIntStateOf()`, `mutableLongStateOf()`, `mutableFloatStateOf()`, and `mutableDoubleStateOf()` for more information."
+                            },
+                            "defaultConfiguration": {
+                                "level": "note",
+                                "rank": 80
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Performance"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "DataExtractionRules",
+                            "shortDescription": {
+                                "text": "Missing data extraction rules"
+                            },
+                            "fullDescription": {
+                                "text": "Before Android 12, the attributes android:allowBackup and android:fullBackupContent were used to configure all forms of backup, including cloud backups, device-to-device transfers and adb backup.\n\nIn Android 12 and higher, these attributes have been deprecated and will only apply to cloud backups. You should instead use the attribute android:dataExtractionRules, specifying an @xml resource that configures which files to back up, for cloud backups and for device-to-device transfers, separately. If your minSdkVersion supports older versions, you'll still want to specify an android:fullBackupContent resource if the default behavior is not right for your app.",
+                                "markdown": "Before Android 12, the attributes `android:allowBackup` and `android:fullBackupContent` were used to configure all forms of backup, including cloud backups, device-to-device transfers and adb backup.\n\nIn Android 12 and higher, these attributes have been deprecated and will only apply to cloud backups. You should instead use the attribute `android:dataExtractionRules`, specifying an `@xml` resource that configures which files to back up, for cloud backups and for device-to-device transfers, separately. If your `minSdkVersion` supports older versions, you'll still want to specify an `android:fullBackupContent` resource if the default behavior is not right for your app."
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 80
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Security"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "GradleDependency",
+                            "shortDescription": {
+                                "text": "Obsolete Gradle Dependency"
+                            },
+                            "fullDescription": {
+                                "text": "This detector looks for usages of libraries where the version you are using is not the current stable release. Using older versions is fine, and there are cases where you deliberately want to stick with an older version. However, you may simply not be aware that a more recent version is available, and that is what this lint check helps find."
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 70
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Correctness"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "ObsoleteSdkInt",
+                            "shortDescription": {
+                                "text": "Obsolete SDK_INT Version Check"
+                            },
+                            "fullDescription": {
+                                "text": "This check flags version checks that are not necessary, because the minSdkVersion (or surrounding known API level) is already at least as high as the version checked for.\n\nSimilarly, it also looks for resources in -vNN folders, such as values-v14 where the version qualifier is less than or equal to the minSdkVersion, where the contents should be merged into the best folder.",
+                                "markdown": "This check flags version checks that are not necessary, because the `minSdkVersion` (or surrounding known API level) is already at least as high as the version checked for.\n\nSimilarly, it also looks for resources in `-vNN` folders, such as `values-v14` where the version qualifier is less than or equal to the `minSdkVersion`, where the contents should be merged into the best folder."
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 50
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Performance"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "OldTargetApi",
+                            "shortDescription": {
+                                "text": "Target SDK attribute is not targeting latest version"
+                            },
+                            "fullDescription": {
+                                "text": "When your application or sdk runs on a version of Android that is more recent than your targetSdk specifies that it has been tested with, various compatibility modes kick in. This ensures that your application continues to work, but it may look out of place. For example, if the targetSdk is less than 14, your app may get an option button in the UI.\n\nTo fix this issue, set the targetSdk to the highest available value. Then test your app to make sure everything works correctly. You may want to consult the compatibility notes to see what changes apply to each version you are adding support for: https://developer.android.com/reference/android/os/Build.VERSION_CODES.html as well as follow this guide:\nhttps://developer.android.com/distribute/best-practices/develop/target-sdk.html",
+                                "markdown": "When your application or sdk runs on a version of Android that is more recent than your `targetSdk` specifies that it has been tested with, various compatibility modes kick in. This ensures that your application continues to work, but it may look out of place. For example, if the `targetSdk` is less than 14, your app may get an option button in the UI.\n\nTo fix this issue, set the `targetSdk` to the highest available value. Then test your app to make sure everything works correctly. You may want to consult the compatibility notes to see what changes apply to each version you are adding support for: https://developer.android.com/reference/android/os/Build.VERSION_CODES.html as well as follow this guide:\nhttps://developer.android.com/distribute/best-practices/develop/target-sdk.html"
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 50
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Correctness"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "PictureInPictureIssue",
+                            "shortDescription": {
+                                "text": "Picture In Picture best practices not followed"
+                            },
+                            "fullDescription": {
+                                "text": "Starting in Android 12, the recommended approach for enabling picture-in-picture (PiP) has changed. If your app does not use the new approach, your app's transition animations will be of poor quality compared to other apps. The new approach requires calling setAutoEnterEnabled(true) and setSourceRectHint(...).",
+                                "markdown": "Starting in Android 12, the recommended approach for enabling picture-in-picture (PiP) has changed. If your app does not use the new approach, your app's transition animations will be of poor quality compared to other apps. The new approach requires calling `setAutoEnterEnabled(true)` and `setSourceRectHint(...)`."
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 60
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Correctness"
+                                ]
+                            }
+                        },
+                        {
+                            "id": "UseKtx",
+                            "shortDescription": {
+                                "text": "Use KTX extension function"
+                            },
+                            "fullDescription": {
+                                "text": "The Android KTX libraries decorates the Android platform SDK as well as various libraries with more convenient extension functions available from Kotlin, allowing you to use default parameters, named parameters, and more."
+                            },
+                            "defaultConfiguration": {
+                                "level": "warning",
+                                "rank": 50
+                            },
+                            "properties": {
+                                "tags": [
+                                    "Productivity"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            },
+            "originalUriBaseIds": {
+                "%SRCROOT%": {
+                    "uri": "file:///home/runner/work/infinity-reader/infinity-reader/"
+                }
+            },
+            "results": [
+                {
+                    "ruleId": "OldTargetApi",
+                    "ruleIndex": 5,
+                    "message": {
+                        "text": "Not targeting the latest versions of Android; compatibility modes apply. Consider testing and updating this version. Consult the android.os.Build.VERSION_CODES javadoc for details.",
+                        "markdown": "Not targeting the latest versions of Android; compatibility modes apply. Consider testing and updating this version. Consult the `android.os.Build.VERSION_CODES` javadoc for details."
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/build.gradle.kts"
+                                },
+                                "region": {
+                                    "startLine": 15,
+                                    "startColumn": 9,
+                                    "endLine": 15,
+                                    "endColumn": 23,
+                                    "charOffset": 322,
+                                    "charLength": 14,
+                                    "snippet": {
+                                        "text": "targetSdk = 36"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 13,
+                                    "endLine": 18,
+                                    "snippet": {
+                                        "text": "        applicationId = \"app.infinityreader\"\n        minSdk = 29\n        targetSdk = 36\n        // CI may raise the build number to test an upgrade; the name follows the changelog.\n        versionCode = (System.getenv(\"BUILD_NUMBER\") ?: \"1\").toInt()\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Update targetSdkVersion to 37"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/build.gradle.kts"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 15,
+                                                "startColumn": 21,
+                                                "charOffset": 334,
+                                                "endLine": 15,
+                                                "endColumn": 23,
+                                                "charLength": 2
+                                            },
+                                            "insertedContent": {
+                                                "text": "37\n"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "f72f7778468907eb"
+                    }
+                },
+                {
+                    "ruleId": "AppLinkWarning",
+                    "ruleIndex": 0,
+                    "message": {
+                        "text": "This intent filter has the format of an Android App Link but is missing the autoVerify attribute; add android:autoVerify=\"true\" to ensure your domain will be validated and enable App Link-related Lint warnings. If you do not want clicked URLs to bring the user to your app, remove the android.intent.category.BROWSABLE category, or set android:autoVerify=\"false\" to make it clear this is not intended to be an Android App Link.",
+                        "markdown": "This intent filter has the format of an Android App Link but is missing the `autoVerify` attribute; add `android:autoVerify=\"true\"` to ensure your domain will be validated and enable App Link-related Lint warnings. If you do not want clicked URLs to bring the user to your app, remove the `android.intent.category.BROWSABLE` category, or set `android:autoVerify=\"false\"` to make it clear this is not intended to be an Android App Link."
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/AndroidManifest.xml"
+                                },
+                                "region": {
+                                    "startLine": 48,
+                                    "startColumn": 14,
+                                    "endLine": 48,
+                                    "endColumn": 27,
+                                    "charOffset": 2061,
+                                    "charLength": 13,
+                                    "snippet": {
+                                        "text": "intent-filter"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 46,
+                                    "endLine": 51,
+                                    "snippet": {
+                                        "text": "            </intent-filter>\n\n            <intent-filter tools:ignore=\"AppLinkUrlError\">\n                <action android:name=\"android.intent.action.VIEW\" />\n                <category android:name=\"android.intent.category.DEFAULT\" />\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Set autoVerify=\"true\""
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/src/main/AndroidManifest.xml"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 48,
+                                                "startColumn": 28,
+                                                "charOffset": 2075
+                                            },
+                                            "insertedContent": {
+                                                "text": "android:autoVerify=\"true\" \n"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "1a08408ebd4f7356"
+                    }
+                },
+                {
+                    "ruleId": "PictureInPictureIssue",
+                    "ruleIndex": 6,
+                    "message": {
+                        "text": "An activity in this app supports picture-in-picture and the targetSdkVersion is 31 or above; it is therefore strongly recommended to call both setAutoEnterEnabled(true) and setSourceRectHint(...)",
+                        "markdown": "An activity in this app supports picture-in-picture and the targetSdkVersion is 31 or above; it is therefore strongly recommended to call both `setAutoEnterEnabled(true)` and `setSourceRectHint(...)`"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/AndroidManifest.xml"
+                                },
+                                "region": {
+                                    "startLine": 19,
+                                    "startColumn": 6,
+                                    "endLine": 19,
+                                    "endColumn": 17,
+                                    "charOffset": 775,
+                                    "charLength": 11,
+                                    "snippet": {
+                                        "text": "application"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 17,
+                                    "endLine": 22,
+                                    "snippet": {
+                                        "text": "    </queries>\n\n    <application\n        android:name=\".ReaderApp\"\n        android:allowBackup=\"false\"\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "177e9838cf4972ec"
+                    }
+                },
+                {
+                    "ruleId": "GradleDependency",
+                    "ruleIndex": 3,
+                    "message": {
+                        "text": "A newer version of compileSdk than 36 is available: 37",
+                        "markdown": "A newer version of `compileSdk` than 36 is available: 37"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/build.gradle.kts"
+                                },
+                                "region": {
+                                    "startLine": 10,
+                                    "startColumn": 5,
+                                    "endLine": 10,
+                                    "endColumn": 20,
+                                    "charOffset": 212,
+                                    "charLength": 15,
+                                    "snippet": {
+                                        "text": "compileSdk = 36"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 8,
+                                    "endLine": 13,
+                                    "snippet": {
+                                        "text": "android {\n    namespace = \"app.infinityreader\"\n    compileSdk = 36\n\n    defaultConfig {\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Set compileSdk to 37"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/build.gradle.kts"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 10,
+                                                "startColumn": 18,
+                                                "charOffset": 225,
+                                                "endLine": 10,
+                                                "endColumn": 20,
+                                                "charLength": 2
+                                            },
+                                            "insertedContent": {
+                                                "text": "37\n"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "41dd8e0c9b7adc66"
+                    }
+                },
+                {
+                    "ruleId": "DataExtractionRules",
+                    "ruleIndex": 2,
+                    "message": {
+                        "text": "The attribute android:dataExtractionRules only applies for Android 12 and higher; since minSdkVersion is API 29 you should also set android:fullBackupContent",
+                        "markdown": "The attribute `android:dataExtractionRules` only applies for Android 12 and higher; since `minSdkVersion` is API 29 you should also set `android:fullBackupContent`"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/AndroidManifest.xml"
+                                },
+                                "region": {
+                                    "startLine": 22,
+                                    "startColumn": 38,
+                                    "endLine": 22,
+                                    "endColumn": 64,
+                                    "charOffset": 894,
+                                    "charLength": 26,
+                                    "snippet": {
+                                        "text": "@xml/data_extraction_rules"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 20,
+                                    "endLine": 25,
+                                    "snippet": {
+                                        "text": "        android:name=\".ReaderApp\"\n        android:allowBackup=\"false\"\n        android:dataExtractionRules=\"@xml/data_extraction_rules\"\n        android:enableOnBackInvokedCallback=\"true\"\n        android:icon=\"@mipmap/ic_launcher\"\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "0644580348356d19"
+                    }
+                },
+                {
+                    "ruleId": "ObsoleteSdkInt",
+                    "ruleIndex": 4,
+                    "message": {
+                        "text": "This folder configuration (v26) is unnecessary; minSdkVersion is 29. Merge all the resources in this folder into mipmap-anydpi.",
+                        "markdown": "This folder configuration (`v26`) is unnecessary; `minSdkVersion` is 29. Merge all the resources in this folder into `mipmap-anydpi`."
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/res/mipmap-anydpi-v26"
+                                },
+                                "region": {
+                                    "startLine": 1
+                                }                            }
+                        }
+                    ],
+                    "fixes": [
+                    ],
+                    "partialFingerprints": {
+                    }
+                },
+                {
+                    "ruleId": "AutoboxingStateCreation",
+                    "ruleIndex": 1,
+                    "message": {
+                        "text": "Prefer mutableFloatStateOf instead of mutableStateOf",
+                        "markdown": "Prefer `mutableFloatStateOf` instead of `mutableStateOf`"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/kotlin/app/infinityreader/ui/SettingsScreen.kt"
+                                },
+                                "region": {
+                                    "startLine": 390,
+                                    "startColumn": 35,
+                                    "endLine": 390,
+                                    "endColumn": 49,
+                                    "charOffset": 24891,
+                                    "charLength": 14,
+                                    "snippet": {
+                                        "text": "mutableStateOf"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 388,
+                                    "endLine": 393,
+                                    "snippet": {
+                                        "text": "@Composable\nprivate fun Slide(title: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int, name: (Float) -> String, onChange: (Float) -> Unit) {\n    var live by remember(value) { mutableStateOf(value) }\n    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {\n        Row {\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Replace with mutableFloatStateOf"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/src/main/kotlin/app/infinityreader/ui/SettingsScreen.kt"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 390,
+                                                "startColumn": 35,
+                                                "charOffset": 24891,
+                                                "endLine": 390,
+                                                "endColumn": 49,
+                                                "charLength": 14
+                                            },
+                                            "insertedContent": {
+                                                "text": "androidx.compose.runtime.mutableFloatStateOf\n"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "e7eaa4bcfdea33d7"
+                    }
+                },
+                {
+                    "ruleId": "UseKtx",
+                    "ruleIndex": 7,
+                    "message": {
+                        "text": "Use the KTX extension function String.toUri instead?",
+                        "markdown": "Use the KTX extension function `String.toUri` instead?"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/kotlin/app/infinityreader/LiveWeb.kt"
+                                },
+                                "region": {
+                                    "startLine": 202,
+                                    "startColumn": 51,
+                                    "endLine": 202,
+                                    "endColumn": 66,
+                                    "charOffset": 7635,
+                                    "charLength": 15,
+                                    "snippet": {
+                                        "text": "Uri.parse(link)"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 200,
+                                    "endLine": 205,
+                                    "snippet": {
+                                        "text": "        val name = URLUtil.guessFileName(link, disposition, type)\n        val ok = runCatching {\n            val request = DownloadManager.Request(Uri.parse(link)).setTitle(name)\n                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)\n                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Replace with the toUri extension function"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/src/main/kotlin/app/infinityreader/LiveWeb.kt"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 202,
+                                                "startColumn": 51,
+                                                "charOffset": 7635,
+                                                "endLine": 202,
+                                                "endColumn": 66,
+                                                "charLength": 15
+                                            },
+                                            "insertedContent": {
+                                                "text": "link.toUri()\n"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "2a49cb4855e2eedc"
+                    }
+                },
+                {
+                    "ruleId": "UseKtx",
+                    "ruleIndex": 7,
+                    "message": {
+                        "text": "Use the KTX extension function String.toUri instead?",
+                        "markdown": "Use the KTX extension function `String.toUri` instead?"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/kotlin/app/infinityreader/ui/Parts.kt"
+                                },
+                                "region": {
+                                    "startLine": 105,
+                                    "startColumn": 43,
+                                    "endLine": 105,
+                                    "endColumn": 93,
+                                    "charOffset": 5195,
+                                    "charLength": 50,
+                                    "snippet": {
+                                        "text": "Uri.parse(if (clean) Links.sanitize(url) else url)"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 103,
+                                    "endLine": 108,
+                                    "snippet": {
+                                        "text": "        return\n    }\n    val view = Intent(Intent.ACTION_VIEW, Uri.parse(if (clean) Links.sanitize(url) else url)).addCategory(Intent.CATEGORY_BROWSABLE)\n    // This app also answers to Reddit addresses, so ask for a browser by name to avoid opening itself.\n    if (Links.isReddit(url)) browserPackage(context)?.let(view::setPackage)\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Replace with the toUri extension function"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/src/main/kotlin/app/infinityreader/ui/Parts.kt"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 105,
+                                                "startColumn": 43,
+                                                "charOffset": 5195,
+                                                "endLine": 105,
+                                                "endColumn": 93,
+                                                "charLength": 50
+                                            },
+                                            "insertedContent": {
+                                                "text": "if (clean) Links.sanitize(url) else url.toUri()\n"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "2f5ca9d43cd5f5a8"
+                    }
+                },
+                {
+                    "ruleId": "UseKtx",
+                    "ruleIndex": 7,
+                    "message": {
+                        "text": "Use the KTX extension function String.toUri instead?",
+                        "markdown": "Use the KTX extension function `String.toUri` instead?"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/kotlin/app/infinityreader/ui/Parts.kt"
+                                },
+                                "region": {
+                                    "startLine": 116,
+                                    "startColumn": 44,
+                                    "endLine": 116,
+                                    "endColumn": 76,
+                                    "charOffset": 5708,
+                                    "charLength": 32,
+                                    "snippet": {
+                                        "text": "Uri.parse(\"https://example.com\")"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 114,
+                                    "endLine": 119,
+                                    "snippet": {
+                                        "text": "\nprivate fun browserPackage(context: Context): String? {\n    val probe = Intent(Intent.ACTION_VIEW, Uri.parse(\"https://example.com\")).addCategory(Intent.CATEGORY_BROWSABLE)\n    val found = context.packageManager.resolveActivity(probe, 0)?.activityInfo?.packageName\n    return found?.takeIf { it != \"android\" && it != context.packageName }\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Replace with the toUri extension function"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/src/main/kotlin/app/infinityreader/ui/Parts.kt"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 116,
+                                                "startColumn": 44,
+                                                "charOffset": 5708,
+                                                "endLine": 116,
+                                                "endColumn": 76,
+                                                "charLength": 32
+                                            },
+                                            "insertedContent": {
+                                                "text": "\"https://example.com\".toUri()\n"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "f00dc927bf5084ab"
+                    }
+                },
+                {
+                    "ruleId": "UseKtx",
+                    "ruleIndex": 7,
+                    "message": {
+                        "text": "Use the KTX extension function String.toUri instead?",
+                        "markdown": "Use the KTX extension function `String.toUri` instead?"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/kotlin/app/infinityreader/RedReader.kt"
+                                },
+                                "region": {
+                                    "startLine": 24,
+                                    "startColumn": 79,
+                                    "endLine": 24,
+                                    "endColumn": 96,
+                                    "charOffset": 1159,
+                                    "charLength": 17,
+                                    "snippet": {
+                                        "text": "Uri.parse(target)"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 22,
+                                    "endLine": 27,
+                                    "snippet": {
+                                        "text": "    fun open(context: Context, address: String): Boolean {\n        val target = Links.forRedReader(address) ?: return false\n        return runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)).setComponent(DOOR)) }.isSuccess\n    }\n\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Replace with the toUri extension function"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/src/main/kotlin/app/infinityreader/RedReader.kt"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 24,
+                                                "startColumn": 79,
+                                                "charOffset": 1159,
+                                                "endLine": 24,
+                                                "endColumn": 96,
+                                                "charLength": 17
+                                            },
+                                            "insertedContent": {
+                                                "text": "target.toUri()\n"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "3a0efe1e01a5a30d"
+                    }
+                },
+                {
+                    "ruleId": "UseKtx",
+                    "ruleIndex": 7,
+                    "message": {
+                        "text": "Use the KTX extension function Bitmap.toDrawable instead?",
+                        "markdown": "Use the KTX extension function `Bitmap.toDrawable` instead?"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/kotlin/app/infinityreader/SampleImages.kt"
+                                },
+                                "region": {
+                                    "startLine": 32,
+                                    "startColumn": 31,
+                                    "endLine": 32,
+                                    "endColumn": 80,
+                                    "charOffset": 1302,
+                                    "charLength": 49,
+                                    "snippet": {
+                                        "text": "BitmapDrawable(options.context.resources, bitmap)"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 30,
+                                    "endLine": 35,
+                                    "snippet": {
+                                        "text": "        val scale = want.toFloat() / w\n        val bitmap = draw(seed, want, (h * scale).toInt().coerceAtLeast(64))\n        return DrawableResult(BitmapDrawable(options.context.resources, bitmap), isSampled = scale < 1f, dataSource = DataSource.MEMORY)\n    }\n\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Replace with the toDrawable extension function"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/src/main/kotlin/app/infinityreader/SampleImages.kt"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 32,
+                                                "startColumn": 31,
+                                                "charOffset": 1302,
+                                                "endLine": 32,
+                                                "endColumn": 80,
+                                                "charLength": 49
+                                            },
+                                            "insertedContent": {
+                                                "text": "bitmap.toDrawable(options.context.resources)\n"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "4508eac076376c2b"
+                    }
+                },
+                {
+                    "ruleId": "UseKtx",
+                    "ruleIndex": 7,
+                    "message": {
+                        "text": "Use the KTX function createBitmap instead?",
+                        "markdown": "Use the KTX function `createBitmap` instead?"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uriBaseId": "%SRCROOT%",
+                                    "uri": "app/src/main/kotlin/app/infinityreader/SampleImages.kt"
+                                },
+                                "region": {
+                                    "startLine": 43,
+                                    "startColumn": 26,
+                                    "endLine": 43,
+                                    "endColumn": 76,
+                                    "charOffset": 1789,
+                                    "charLength": 50,
+                                    "snippet": {
+                                        "text": "Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)"
+                                    }
+                                },
+                                "contextRegion": {
+                                    "startLine": 41,
+                                    "endLine": 46,
+                                    "snippet": {
+                                        "text": "        fun draw(seed: String, w: Int, h: Int): Bitmap {\n            val r = Random(seed.hashCode())\n            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)\n            val c = Canvas(bitmap)\n            val paint = Paint(Paint.ANTI_ALIAS_FLAG)\n"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "fixes": [
+                        {
+                            "description": {
+                                "text": "Replace with the createBitmap function"
+                            },
+                            "artifactChanges": [
+                                {
+                                    "artifactLocation": {
+                                        "uriBaseId": "%SRCROOT%",
+                                        "uri": "app/src/main/kotlin/app/infinityreader/SampleImages.kt"
+                                    },
+                                    "replacements": [
+                                        {
+                                            "deletedRegion": {
+                                                "startLine": 43,
+                                                "startColumn": 26,
+                                                "charOffset": 1789,
+                                                "endLine": 43,
+                                                "endColumn": 76,
+                                                "charLength": 50
+                                            },
+                                            "insertedContent": {
+                                                "text": "createBitmap(w, h)\n"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ],
+                    "partialFingerprints": {
+                        "sourceContext/v1": "dc80ab8e9623fa77"
+                    }
+                }
+            ]
+        }
+    ]
+}

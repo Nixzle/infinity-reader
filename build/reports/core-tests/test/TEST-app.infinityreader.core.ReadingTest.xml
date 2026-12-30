@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.infinityreader.core.ReadingTest" tests="24" skipped="0" failures="0" errors="0" timestamp="2026-12-30T03:40:48.073Z" hostname="runnervmee2he" time="0.116">
+  <properties/>
+  <testcase name="hostileTextFinishesQuickly" classname="app.infinityreader.core.ReadingTest" time="0.076"/>
+  <testcase name="trackingIsRemovedAndNothingElse" classname="app.infinityreader.core.ReadingTest" time="0.0"/>
+  <testcase name="plainTextHidesSpoilers" classname="app.infinityreader.core.ReadingTest" time="0.001"/>
+  <testcase name="blocks" classname="app.infinityreader.core.ReadingTest" time="0.001"/>
+  <testcase name="jumping" classname="app.infinityreader.core.ReadingTest" time="0.0"/>
+  <testcase name="keywordsMatchWholeWords" classname="app.infinityreader.core.ReadingTest" time="0.001"/>
+  <testcase name="redditAddresses" classname="app.infinityreader.core.ReadingTest" time="0.002"/>
+  <testcase name="onlyOrdinaryAddressesMayLeaveTheApp" classname="app.infinityreader.core.ReadingTest" time="0.001"/>
+  <testcase name="flattenAndCollapse" classname="app.infinityreader.core.ReadingTest" time="0.0"/>
+  <testcase name="searchFindsCommentsInsideClosedThreads" classname="app.infinityreader.core.ReadingTest" time="0.0"/>
+  <testcase name="addressesForRedReader" classname="app.infinityreader.core.ReadingTest" time="0.002"/>
+  <testcase name="inlineStyles" classname="app.infinityreader.core.ReadingTest" time="0.0"/>
+  <testcase name="sortingKeepsPinnedFirstAndUnloadedRepliesLast" classname="app.infinityreader.core.ReadingTest" time="0.002"/>
+  <testcase name="oneBrokenEntryDoesNotLoseThePage" classname="app.infinityreader.core.ReadingTest" time="0.001"/>
+  <testcase name="titlesFromPagesAndAddresses" classname="app.infinityreader.core.ReadingTest" time="0.001"/>
+  <testcase name="duplicatesByLinkAndByTitle" classname="app.infinityreader.core.ReadingTest" time="0.0"/>
+  <testcase name="veryDeepChainsDoNotOverflow" classname="app.infinityreader.core.ReadingTest" time="0.019"/>
+  <testcase name="eachRuleHidesForItsOwnReason" classname="app.infinityreader.core.ReadingTest" time="0.001"/>
+  <testcase name="linksInText" classname="app.infinityreader.core.ReadingTest" time="0.001"/>
+  <testcase name="galleryKeepsOrderAndSkipsMissingPictures" classname="app.infinityreader.core.ReadingTest" time="0.0"/>
+  <testcase name="videoQualityNeverExceedsTheLimitUnlessItMust" classname="app.infinityreader.core.ReadingTest" time="0.0"/>
+  <testcase name="builtAddressesReadBackTheSame" classname="app.infinityreader.core.ReadingTest" time="0.0"/>
+  <testcase name="rubbishIsReportedAsMalformedNotACrash" classname="app.infinityreader.core.ReadingTest" time="0.005"/>
+  <testcase name="communityNamesAsPeopleTypeThem" classname="app.infinityreader.core.ReadingTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

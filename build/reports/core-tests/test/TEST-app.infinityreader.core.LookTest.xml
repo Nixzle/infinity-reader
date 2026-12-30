@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.infinityreader.core.LookTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-30T03:40:47.949Z" hostname="runnervmee2he" time="0.121">
+  <properties/>
+  <testcase name="everyPaletteIsReadable" classname="app.infinityreader.core.LookTest" time="0.008"/>
+  <testcase name="redditsBarAndAppButtonAreHiddenButItsAppSheetIsNot" classname="app.infinityreader.core.LookTest" time="0.001"/>
+  <testcase name="muteListBecomesAStyleRule" classname="app.infinityreader.core.LookTest" time="0.0"/>
+  <testcase name="knownColours" classname="app.infinityreader.core.LookTest" time="0.0"/>
+  <testcase name="aHugeMuteListIsCapped" classname="app.infinityreader.core.LookTest" time="0.108"/>
+  <testcase name="aMutedWordCannotBreakOutOfTheRule" classname="app.infinityreader.core.LookTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

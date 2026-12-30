@@ -1,0 +1,1 @@
+    topResumedActivity=ActivityRecord{cd933b1 u0 org.quantumbadger.redreader/.activities.CommentListingActivity t47}

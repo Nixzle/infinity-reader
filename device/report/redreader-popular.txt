@@ -1,0 +1,7 @@
+text="Popular Subreddits"
+text="Popular Subreddits"
+text="reddit.com/r/popular/top?t=week"
+text="Reddit user agreement not accepted"
+text="If you wish to access content through the Reddit API, please accept their user agreement."
+text="VIEW AGREEMENT"
+text="DETAILS"

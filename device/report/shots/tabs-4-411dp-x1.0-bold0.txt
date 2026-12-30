@@ -1,0 +1,4 @@
+Reddit: letters 96.5 px, given 97 px, most it could have 255 px, text scale 1.0
+Communities: letters 198.5 px, given 199 px, most it could have 254 px, text scale 1.0
+Library: letters 104.5 px, given 105 px, most it could have 254 px, text scale 1.0
+Settings: letters 125.5 px, given 126 px, most it could have 254 px, text scale 1.0
