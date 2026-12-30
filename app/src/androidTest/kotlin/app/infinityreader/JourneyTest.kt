@@ -241,14 +241,22 @@ class JourneyTest {
     @Test fun tabLabelsAreNeverCut() {
         for (tabs in listOf(AppSettings.DEFAULT_TABS, Tab.entries.toList())) {
             settings { it.copy(tabs = tabs, theme = ThemeMode.DARK) }
+            val screen = reader.resources.configuration.run { "${screenWidthDp}dp-x$fontScale-bold${if (android.os.Build.VERSION.SDK_INT >= 31) fontWeightAdjustment else 0}" }
+            val sizes = mutableListOf<String>()
+            val cut = mutableListOf<String>()
             for (t in tabs) {
                 val label = rule.onNode(hasText(t.label) and hasAnyAncestor(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)), useUnmergedTree = true).fetchSemanticsNode()
                 val laid = mutableListOf<TextLayoutResult>()
                 rule.runOnUiThread { label.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(laid) }
                 val r = laid.single()
-                assertFalse("${t.label} needs ${r.multiParagraph.width} px and has ${r.size.width}", r.hasVisualOverflow)
+                // The width the letters want, whatever they were given.
+                val wanted = r.multiParagraph.maxIntrinsicWidth
+                sizes += "${t.label}: letters $wanted px, given ${r.size.width} px, most it could have ${r.layoutInput.constraints.maxWidth} px, text scale ${r.layoutInput.density.fontScale}"
+                if (wanted > r.size.width + 1) cut += t.label
             }
-            shootScreen("tabs-${tabs.size}-${reader.resources.configuration.screenWidthDp}dp-x${reader.resources.configuration.fontScale}")
+            shootScreen("tabs-${tabs.size}-$screen")
+            File(reader.getExternalFilesDir("shots"), "tabs-${tabs.size}-$screen.txt").writeText(sizes.joinToString("\n") + "\n")
+            assertEquals(sizes.joinToString("\n"), emptyList<String>(), cut)
         }
     }
 
