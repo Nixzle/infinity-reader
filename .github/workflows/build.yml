@@ -86,6 +86,11 @@ jobs:
         with:
           name: build
           path: out
+      - name: RedReader, to test handing addresses to it
+        run: |
+          curl -fsSL --retry 3 -o redreader.apk https://f-droid.org/repo/org.quantumbadger.redreader_119.apk
+          sha256sum redreader.apk
+          java -jar out/sdk/apksigner.jar verify --print-certs redreader.apk | grep "SHA-256" | head -2
       - name: Emulator
         timeout-minutes: 15
         run: |

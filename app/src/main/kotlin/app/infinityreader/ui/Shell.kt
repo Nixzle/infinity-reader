@@ -108,7 +108,7 @@ private fun TabLabel(text: String, scale: Float) {
 @Composable
 fun Shell(
     data: AppData, live: LiveWeb?, liveUnavailable: Boolean, onNewGuest: () -> Unit, incoming: String?, onIncomingShown: () -> Unit, leaving: String?, onLeavingDone: () -> Unit,
-    onRetryLive: () -> Unit, inSmallWindow: Boolean, onVideo: (VideoRef?) -> Unit, onSmallWindow: () -> Unit, onOutside: (String) -> Unit,
+    onRetryLive: () -> Unit, onNative: ((String) -> Unit)?, inSmallWindow: Boolean, onVideo: (VideoRef?) -> Unit, onSmallWindow: () -> Unit, onOutside: (String) -> Unit,
 ) {
     val settings by data.settings.collectAsStateWithLifecycle()
     val library by data.library.collectAsStateWithLifecycle()
@@ -124,7 +124,8 @@ fun Shell(
         launchSingleTop = true
         restoreState = true
     }
-    fun openLive(url: String) { live?.open(url); go(Tab.LIVE) }
+    /** Opens Reddit itself: in RedReader when [onNative] is given, otherwise on the website in this app. */
+    fun openLive(url: String) { if (onNative != null) onNative(url) else { live?.open(url); go(Tab.LIVE) } }
     fun openFeed(ref: FeedRef) {
         if (settings.openCommunitiesIn == OpenIn.READER && Tab.READER in settings.tabs) nav.navigate(feedRoute(ref)) else openLive(Links.webUrl(ref))
     }
@@ -138,9 +139,9 @@ fun Shell(
         }
     }
 
-    LaunchedEffect(incoming, live) {
+    LaunchedEffect(incoming, live, onNative == null) {
         val link = incoming ?: return@LaunchedEffect
-        if (live == null) return@LaunchedEffect
+        if (live == null && onNative == null) return@LaunchedEffect
         openLive(link)
         onIncomingShown()
     }
@@ -160,7 +161,7 @@ fun Shell(
             }
             Column(if (wide && showTabs) Modifier.weight(1f).navigationBarsPadding() else Modifier.weight(1f)) {
                 Box(Modifier.weight(1f)) {
-                    Destinations(nav, start, data, live, liveUnavailable, onNewGuest, twoPanes, inSmallWindow, library.feeds, onRetryLive, onVideo, onSmallWindow, ::openFeed, ::openLive, ::openLink)
+                    Destinations(nav, start, data, live, liveUnavailable, onNative != null, onNewGuest, twoPanes, inSmallWindow, library.feeds, onRetryLive, onVideo, onSmallWindow, ::openFeed, ::openLive, ::openLink)
                 }
                 if (!wide && showTabs && !WindowInsets.isImeVisible) BoxWithConstraints {
                     // Tabs share the width and keep 8 dp between them. The other 4 dp is so that rounding never cuts a letter.
@@ -181,7 +182,7 @@ fun Shell(
 
 @Composable
 private fun Destinations(
-    nav: NavHostController, start: String, data: AppData, live: LiveWeb?, liveUnavailable: Boolean, onNewGuest: () -> Unit, twoPanes: Boolean, inSmallWindow: Boolean, feeds: List<CustomFeed>,
+    nav: NavHostController, start: String, data: AppData, live: LiveWeb?, liveUnavailable: Boolean, native: Boolean, onNewGuest: () -> Unit, twoPanes: Boolean, inSmallWindow: Boolean, feeds: List<CustomFeed>,
     onRetryLive: () -> Unit, onVideo: (VideoRef?) -> Unit, onSmallWindow: () -> Unit, onFeed: (FeedRef) -> Unit, onLive: (String) -> Unit, onLink: (String) -> Unit,
 ) {
     val look = LocalLook.current
@@ -213,7 +214,7 @@ private fun Destinations(
         popEnterTransition = { if (look.motion && initialState.destination.route !in TABS) fadeIn() else EnterTransition.None },
         popExitTransition = { if (look.motion && initialState.destination.route !in TABS) slideOutHorizontally { it / 5 } + fadeOut() else ExitTransition.None },
     ) {
-        composable(route(Tab.LIVE)) { LiveScreen(live, liveUnavailable, data, onRetryLive, onNewGuest) }
+        composable(route(Tab.LIVE)) { if (native) HomeScreen(data, onLive) else LiveScreen(live, liveUnavailable, data, onRetryLive, onNewGuest) }
         composable(route(Tab.READER)) { feed(FeedRef.Popular, null) }
         composable(route(Tab.COMMUNITIES)) { CommunitiesScreen(data, onFeed) }
         composable(route(Tab.LIBRARY)) {

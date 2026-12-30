@@ -43,7 +43,9 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.infinityreader.core.AppSettings
 import app.infinityreader.core.FeedRef
+import app.infinityreader.core.LibraryEdits
 import app.infinityreader.core.Links
+import app.infinityreader.core.ReadIn
 import app.infinityreader.core.VideoRef
 import app.infinityreader.ui.Icons
 import app.infinityreader.ui.Message
@@ -70,6 +72,9 @@ class MainActivity : ComponentActivity() {
     private var guestReady by mutableStateOf(true)
     private var liveUnavailable by mutableStateOf(false)
 
+    /** Looked at again on every return, since it may have been installed or removed meanwhile. */
+    private var redReaderIsHere by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val state = savedInstanceState
@@ -79,6 +84,7 @@ class MainActivity : ComponentActivity() {
         if (state == null) take(intent)
         if (s.freshGuest && !guestCleared) forgetGuest()
         guestCleared = true
+        redReaderIsHere = RedReader.isInstalled(this)
         setContent { Root() }
     }
 
@@ -98,7 +104,14 @@ class MainActivity : ComponentActivity() {
 
         // The page is dark or light from the moment it is made, so a change of theme makes a new one at the same address.
         val gone = live?.crashed == true
-        LaunchedEffect(dark, gone, locked, guestReady) {
+        val native = redReaderIsHere && s.readIn == ReadIn.REDREADER
+        LaunchedEffect(dark, gone, locked, guestReady, native) {
+            if (native) {
+                // Reddit's website is not used at all, so it is not loaded either.
+                live?.destroy()
+                live = null
+                return@LaunchedEffect
+            }
             if (locked || !guestReady || (live != null && live!!.dark == dark && !gone)) return@LaunchedEffect
             startLive(dark, s)
         }
@@ -113,7 +126,7 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(Unit) { unlock() }
                 } else kept.SaveableStateProvider("shell") { Shell(
                     data = data, live = live, liveUnavailable = liveUnavailable, onNewGuest = ::newGuest, incoming = incoming, onIncomingShown = { incoming = null }, leaving = leaving, onLeavingDone = { leaving = null },
-                    onRetryLive = { startLive(dark, s) }, inSmallWindow = smallWindow, onVideo = { video = it }, onSmallWindow = ::enterSmallWindow, onOutside = ::outside,
+                    onRetryLive = { startLive(dark, s) }, onNative = if (native) ::openNative else null, inSmallWindow = smallWindow, onVideo = { video = it }, onSmallWindow = ::enterSmallWindow, onOutside = ::outside,
                 ) }
                 // Never over the lock screen.
                 if (!locked) live?.fullscreen?.let { Fullscreen(it) }
@@ -162,6 +175,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun newGuest() = forgetGuest { app.infinityreader.ui.toast(this, "Cookies and site data cleared") }
+
+    private fun openNative(url: String) {
+        if (RedReader.open(this, url)) data.edit { LibraryEdits.went(it, url, System.currentTimeMillis(), data.settings.value.keepHistory) }
+        else {
+            redReaderIsHere = RedReader.isInstalled(this)
+            app.infinityreader.ui.toast(this, if (redReaderIsHere) "RedReader cannot open that" else "RedReader is not installed any more")
+        }
+    }
 
     private fun leave(url: String) {
         if (data.settings.value.askBeforeLeaving) leaving = url else outside(url)
@@ -226,6 +247,11 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         live?.place?.takeIf { it.isNotEmpty() }?.let { outState.putString(ADDRESS, it) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        redReaderIsHere = RedReader.isInstalled(this)
     }
 
     override fun onStop() {

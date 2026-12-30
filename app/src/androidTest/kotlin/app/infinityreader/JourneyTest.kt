@@ -40,11 +40,13 @@ import app.infinityreader.core.FilterRules
 import app.infinityreader.core.LibraryData
 import app.infinityreader.core.Palette
 import app.infinityreader.core.PostType
+import app.infinityreader.core.ReadIn
 import app.infinityreader.core.Tab
 import app.infinityreader.core.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -235,6 +237,39 @@ class JourneyTest {
         rule.waitUntil(5000) { data.library.value.feeds.singleOrNull()?.communities == listOf("books", "science") }
         rule.onNodeWithText("Evening").assertIsDisplayed()
         picture("communities")
+    }
+
+    private fun frontApp() = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow?.packageName?.toString()
+    private fun waitForApp(name: String) {
+        val end = System.currentTimeMillis() + 20_000
+        while (frontApp() != name && System.currentTimeMillis() < end) Thread.sleep(200)
+        assertEquals(name, frontApp())
+    }
+
+    /** Skipped unless the real RedReader is on the device. tools/device_check.sh installs it and runs this. */
+    @Test fun homeOpensPlacesInRedReader() {
+        assumeTrue("RedReader is not installed", RedReader.isInstalled(reader))
+        settings { it.copy(tabs = AppSettings.DEFAULT_TABS, theme = ThemeMode.DARK) }
+        waitFor(hasTestTag("home"))
+        assertEquals("Reddit's website is not loaded", 0, count("live"))
+        picture("home")
+        rule.onNodeWithText("Top").performClick()
+        rule.onNodeWithText("This week").performClick()
+        rule.waitForIdle()
+        assertEquals("choosing a sort opens nothing by itself", reader.packageName, frontApp())
+        rule.onNodeWithText("Popular").performClick()
+        waitForApp(RedReader.PACKAGE)
+        InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        waitForApp(reader.packageName)
+        tab("Communities")
+        rule.onNodeWithText("r/space").performScrollTo().performClick()
+        waitForApp(RedReader.PACKAGE)
+        assertEquals(listOf("space"), data.library.value.visits.map { it.community })
+        InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        waitForApp(reader.packageName)
+        settings { it.copy(readIn = ReadIn.WEBSITE) }
+        tab("Reddit")
+        waitFor(hasTestTag("live"))
     }
 
     /** tools/device_check.sh runs this again on small screens with large and bold text. */

@@ -134,6 +134,19 @@ object LibraryEdits {
         return d.copy(visits = (listOf(v) + d.visits.filterNot { it.community.equals(community, true) }).take(200))
     }
 
+    /** Remembers an address that was opened in another app, where this one cannot see the page's title. */
+    fun went(d: LibraryData, url: String, now: Long, keepHistory: Boolean): LibraryData {
+        if (!keepHistory) return d
+        return when (val link = Links.parseReddit(url)) {
+            is RedditLink.ToThread -> {
+                val known = (d.saved + d.history).firstOrNull { it.id == link.postId }
+                opened(d, SavedItem(link.postId, known?.title ?: Links.titleFromUrl(url) ?: "Post", known?.url ?: Links.sanitize(url), link.community ?: known?.community.orEmpty(), now), true)
+            }
+            is RedditLink.ToFeed -> (link.ref as? FeedRef.Sub)?.let { visited(d, it.name, now) } ?: d
+            else -> d
+        }
+    }
+
     fun togglePin(d: LibraryData, community: String) =
         if (d.pinned.any { it.equals(community, true) }) d.copy(pinned = d.pinned.filterNot { it.equals(community, true) })
         else d.copy(pinned = d.pinned + community)

@@ -25,7 +25,7 @@ class KeepingTest {
     private val changed = AppSettings(
         theme = ThemeMode.SCHEDULE, darkFromHour = 21, amoled = true, palette = Palette.CLAY, textScale = 1.2f, layout = FeedLayout.IMMERSIVE,
         postSwipeStart = SwipeAction.SHARE, commentIndent = 20, autoplay = Autoplay.NEVER, playbackSpeed = 1.5f, tabs = listOf(Tab.READER, Tab.SETTINGS), startTab = Tab.READER,
-        appLock = true, freshGuest = true, hideSiteBar = false, filters = FilterRules(keywords = listOf("a", "b c"), hiddenTypes = setOf(PostType.GIF), hideNsfw = false, hideRead = true),
+        appLock = true, freshGuest = true, hideSiteBar = false, readIn = ReadIn.WEBSITE, filters = FilterRules(keywords = listOf("a", "b c"), hiddenTypes = setOf(PostType.GIF), hideNsfw = false, hideRead = true),
     )
 
     @Test fun settingsSurviveARoundTrip() = assertEquals(changed, SettingsCodec.fromJson(SettingsCodec.toJson(changed)))
@@ -261,5 +261,17 @@ class KeepingTest {
             val urls = listOf(p.url) + p.images.map { it.url } + p.video?.variants.orEmpty().map { it.url }
             assertTrue("${p.id} $urls", urls.all { it.isEmpty() || it.startsWith("sample://") || it.startsWith("asset://") || it.startsWith("file:///android_asset/") || it.startsWith("https://example.com/") })
         }
+    }
+
+    @Test fun whatWasOpenedInRedReaderIsRemembered() {
+        val thread = "https://www.reddit.com/r/space/comments/abc12/a_new_moon/?utm_source=x"
+        var d = LibraryEdits.went(LibraryData(), thread, 5, true)
+        assertEquals(SavedItem("abc12", "A new moon", "https://www.reddit.com/r/space/comments/abc12/a_new_moon/", "space", 5), d.history.single()); assertTrue("abc12" in d.read)
+        // A title that is already known is better than one guessed from an address.
+        d = d.copy(saved = listOf(SavedItem("zz9", "The real title", "https://www.reddit.com/r/diy/comments/zz9/x/", "diy", 1)))
+        d = LibraryEdits.went(d, "https://redd.it/zz9", 6, true)
+        assertEquals("The real title", d.history.first().title); assertEquals("diy", d.history.first().community)
+        d = LibraryEdits.went(d, "https://www.reddit.com/r/space/top/?t=week", 7, true); assertEquals(listOf(Visit("space", 1, 7)), d.visits)
+        assertEquals(d, LibraryEdits.went(d, "https://www.reddit.com/r/popular/hot/", 8, true)); assertEquals(d, LibraryEdits.went(d, thread, 9, false))
     }
 }

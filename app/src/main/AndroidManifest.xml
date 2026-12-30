@@ -8,6 +8,7 @@
 
     <!-- Lets the app find a browser for links that lead away from Reddit. -->
     <queries>
+        <package android:name="org.quantumbadger.redreader" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />

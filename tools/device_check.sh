@@ -34,6 +34,11 @@ for small in "480 1.0 0" "480 1.3 300" "540 1.3 300" "540 2.0 0"; do
   grep -q "^OK (1 test)" "$OUT/tabs-$1-$2.txt"; check $? "tab names fit: density $1, text $2, extra weight $3"
 done
 adb shell wm density reset; adb shell settings put system font_scale 1.0; adb shell settings put secure font_weight_adjustment 0; sleep 4
+# The real RedReader, from F-Droid. It cannot reach Reddit here either: this checks the hand-over, not the reading.
+RR=org.quantumbadger.redreader
+adb install redreader.apk >/dev/null; check $? "RedReader $(adb shell dumpsys package $RR | grep -m1 versionName | tr -d ' \r') installs"
+timeout 300 adb shell am instrument -w -r -e class app.infinityreader.JourneyTest#homeOpensPlacesInRedReader "$DBG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/redreader.txt" 2>&1
+grep -q "^OK (1 test)" "$OUT/redreader.txt" && ! grep -q "STATUS_CODE: -[34]" "$OUT/redreader.txt"; check $? "places chosen in the app open in RedReader, and Back returns"
 adb logcat -d > "$OUT/logcat-journeys.txt"
 adb pull "/sdcard/Android/data/$DBG/files/shots" "$OUT/" >/dev/null 2>&1
 
@@ -47,6 +52,23 @@ adb install -r release-2/app-release.apk >/dev/null; check $? "release build 2 i
 adb shell dumpsys package "$REL" | grep -q "versionCode=2 "; check $? "version is now build 2"
 adb logcat -c
 adb shell am start -W -n "$REL/$ACT" >/dev/null; sleep 6; alive "$REL"; check $? "release build 2 starts after the upgrade"
+
+# With RedReader present, every kind of Reddit address goes to the right screen in it
+goes() {
+  adb shell am start -W -a android.intent.action.VIEW -d "'$1'" -n "$REL/$ACT" >/dev/null; sleep 7
+  adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | tr -d '\r' > "$OUT/top.txt"
+  grep -q "$RR/.*$2" "$OUT/top.txt"; check $? "in RedReader: $3"
+  adb exec-out screencap -p > "$OUT/shots/redreader-$4.png"
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | grep -oE 'text="[^"]+"' | head -40 > "$OUT/redreader-$4.txt"
+}
+goes "https://www.reddit.com/r/popular/top/?t=week" PostListingActivity "Popular, top this week" popular
+goes "https://www.reddit.com/r/space+science/new/" PostListingActivity "a custom feed" custom
+goes "https://www.reddit.com/search/?q=blue+moon" PostListingActivity "a search" search
+goes "https://www.reddit.com/r/space/search/?q=moon&restrict_sr=1" PostListingActivity "a search in one community" search-sub
+goes "https://www.reddit.com/r/space/comments/abc123/a_title/?utm_source=share" CommentListingActivity "a post" post
+adb uninstall "$RR" >/dev/null; check $? "RedReader is removed"
+adb shell am start -W -n "$REL/$ACT" >/dev/null; sleep 20
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | grep -q "Try again"; check $? "without RedReader the website is used again"
 
 # 3. Links from other apps, and being stopped by the system
 adb shell am start -W -a android.intent.action.VIEW -d "https://www.reddit.com/r/space/top/?t=week" -n "$REL/$ACT" >/dev/null; sleep 4

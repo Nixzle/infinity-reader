@@ -226,4 +226,15 @@ class ReadingTest {
     @Test fun plainTextHidesSpoilers() {
         assertEquals("The end: (spoiler) ok", Markdown.plain("The **end**: >!he left!< ok"))
     }
+
+    @Test fun addressesForRedReader() {
+        assertEquals("https://www.reddit.com/r/space/search/?q=blue+moon&restrict_sr=on", Links.forRedReader(Links.webUrl(FeedRef.Search("blue moon", "space"))))
+        assertEquals("https://www.reddit.com/search/?q=blue+moon", Links.forRedReader(Links.webUrl(FeedRef.Search("blue moon"))))
+        assertEquals("https://www.reddit.com/r/a1+b2/top/?t=week", Links.forRedReader(Links.webUrl(FeedRef.Custom("x", listOf("a1", "b2")), Sort.TOP, TimeRange.WEEK)))
+        // The words a person typed are never rewritten, even when they look like the setting.
+        assertEquals("https://www.reddit.com/r/space/search/?q=restrict_sr%3D1&restrict_sr=on", Links.forRedReader(Links.webUrl(FeedRef.Search("restrict_sr=1", "space"))))
+        assertEquals("https://www.reddit.com/r/space/comments/abc/x/", Links.forRedReader("https://www.reddit.com/r/space/comments/abc/x/?utm_source=share"))
+        for (bad in listOf("https://example.com/r/space/", "https://reddit.com.evil.test/r/a/", "intent://reddit.com/r/a/#Intent;end", "https://user@reddit.com/r/a/", "javascript:1", ""))
+            assertEquals(bad, null, Links.forRedReader(bad))
+    }
 }

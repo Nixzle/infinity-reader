@@ -62,10 +62,12 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.infinityreader.AppData
 import app.infinityreader.LiveWeb
+import app.infinityreader.RedReader
 import app.infinityreader.core.CustomFeed
 import app.infinityreader.core.FeedRef
 import app.infinityreader.core.LibraryEdits
 import app.infinityreader.core.Links
+import app.infinityreader.core.ReadIn
 import app.infinityreader.core.RedditLink
 import app.infinityreader.core.SavedItem
 import app.infinityreader.core.Sort
@@ -183,6 +185,8 @@ private fun LiveBar(live: LiveWeb, data: AppData, place: String, onNewGuest: () 
                 if (sub != null) item(if (isPinned) "Unpin r/${sub.name}" else "Pin r/${sub.name}", if (isPinned) Icons.PinFilled else Icons.Pin) { look.buzz(); data.edit { LibraryEdits.togglePin(it, sub.name) } }
                 item("Share link", Icons.Share) { shareLink(context, live.place, live.title, look.settings.cleanLinks) }
                 item("Copy link", Icons.Copy) { copyText(context, "Link", if (look.settings.cleanLinks) Links.sanitize(live.place) else live.place) }
+                if (RedReader.isInstalled(context)) item("Read in RedReader", Icons.Reader) { data.change { it.copy(readIn = ReadIn.REDREADER) } }
+                else item("Get RedReader for native reading", Icons.Reader) { openOutside(context, RedReader.STORE, false) }
                 item("Open in browser", Icons.Outside) { openOutside(context, live.place, look.settings.cleanLinks) }
                 item("Start again as a new guest", Icons.Guest) { onNewGuest() }
             }
@@ -235,48 +239,58 @@ fun ChipRow(content: @Composable () -> Unit) {
 
 @Composable
 private fun FeedChooser(url: String, data: AppData, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
-    val library by data.library.collectAsStateWithLifecycle()
     val here = Links.parseReddit(url) as? RedditLink.ToFeed
-    val current = here?.ref ?: FeedRef.Popular
-    var sort by remember { mutableStateOf(here?.sort ?: Sort.HOT) }
-    var time by remember { mutableStateOf(here?.time ?: TimeRange.DAY) }
-    Sheet(onDismiss) {
+    Sheet(onDismiss) { FeedList(here?.ref ?: FeedRef.Popular, here, data, onOpen) }
+}
+
+/** Every feed the person has, with a choice of sort. With a feed already open, choosing a sort opens it again that way. */
+@Composable
+private fun FeedList(current: FeedRef?, here: RedditLink.ToFeed?, data: AppData, onOpen: (String) -> Unit) {
+    val library by data.library.collectAsStateWithLifecycle()
+    var sort by rememberSaveable { mutableStateOf(here?.sort ?: Sort.HOT) }
+    var time by rememberSaveable { mutableStateOf(here?.time ?: TimeRange.DAY) }
+    Column {
         Text("Sort", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         ChipRow {
-            Sort.entries.forEach { s -> FilterChip(selected = s == sort, onClick = { sort = s; if (!s.usesTime) onOpen(Links.webUrl(current, s, time)) }, label = { Text(s.label) }) }
+            Sort.entries.forEach { s -> FilterChip(selected = s == sort, onClick = { sort = s; if (!s.usesTime && current != null) onOpen(Links.webUrl(current, s, time)) }, label = { Text(s.label) }) }
         }
         if (sort.usesTime) ChipRow {
-            TimeRange.entries.forEach { t -> FilterChip(selected = t == time && here?.sort == sort, onClick = { time = t; onOpen(Links.webUrl(current, sort, t)) }, label = { Text(t.label) }) }
+            TimeRange.entries.forEach { t -> FilterChip(selected = t == time && (current == null || here?.sort == sort), onClick = { time = t; if (current != null) onOpen(Links.webUrl(current, sort, t)) }, label = { Text(t.label) }) }
         }
         SectionTitle("Feeds")
         SheetRow(Icons.Loop, "Popular", "What most people are reading", current == FeedRef.Popular) { onOpen(Links.webUrl(FeedRef.Popular, sort, time)) }
         SheetRow(Icons.Score, "All", "Every community, unfiltered", current == FeedRef.All) { onOpen(Links.webUrl(FeedRef.All, sort, time)) }
         library.feeds.forEach { f ->
             val ref = FeedRef.Custom(f.label, f.communities)
-            SheetRow(Icons.Pictures, f.label, f.communities.joinToString(", "), current.key == ref.key) { onOpen(Links.webUrl(ref, sort, time)) }
+            SheetRow(Icons.Pictures, f.label, f.communities.joinToString(", "), current?.key == ref.key) { onOpen(Links.webUrl(ref, sort, time)) }
         }
         if (library.pinned.isNotEmpty()) {
             SectionTitle("Pinned")
-            library.pinned.forEach { c -> SheetRow(Icons.Pin, "r/$c", selected = current.key == FeedRef.Sub(c).key) { onOpen(Links.webUrl(FeedRef.Sub(c), sort, time)) } }
+            library.pinned.forEach { c -> SheetRow(Icons.Pin, "r/$c", selected = current?.key == FeedRef.Sub(c).key) { onOpen(Links.webUrl(FeedRef.Sub(c), sort, time)) } }
         }
         val often = library.frequent(System.currentTimeMillis()).filterNot { f -> library.pinned.any { it.equals(f, true) } }
         if (often.isNotEmpty()) {
             SectionTitle("Often opened")
-            often.forEach { c -> SheetRow(Icons.Communities, "r/$c", selected = current.key == FeedRef.Sub(c).key) { onOpen(Links.webUrl(FeedRef.Sub(c), sort, time)) } }
+            often.forEach { c -> SheetRow(Icons.Communities, "r/$c", selected = current?.key == FeedRef.Sub(c).key) { onOpen(Links.webUrl(FeedRef.Sub(c), sort, time)) } }
         }
     }
 }
 
 @Composable
 private fun SearchSheet(sub: FeedRef.Sub?, onDismiss: () -> Unit, onOpen: (String) -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    Sheet(onDismiss) { SearchBox(sub, Modifier.focusRequester(focus), onOpen) }
+}
+
+@Composable
+private fun SearchBox(sub: FeedRef.Sub?, modifier: Modifier, onOpen: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
     val name = Links.communityName(text)
     fun everywhere() { if (text.isNotBlank()) onOpen(Links.webUrl(FeedRef.Search(text.trim()))) }
-    Sheet(onDismiss) {
+    Column {
         OutlinedTextField(
-            text, { text = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp).focusRequester(focus), singleLine = true,
+            text, { text = it }, modifier.fillMaxWidth().padding(horizontal = 20.dp), singleLine = true,
             label = { Text("Search, or a community name") }, leadingIcon = { Icon(Icons.Search, null) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { everywhere() }),
         )
@@ -285,6 +299,36 @@ private fun SearchSheet(sub: FeedRef.Sub?, onDismiss: () -> Unit, onOpen: (Strin
             SheetRow(Icons.Search, "Search all of Reddit") { everywhere() }
             if (sub != null) SheetRow(Icons.Search, "Search in r/${sub.name}") { onOpen(Links.webUrl(FeedRef.Search(text.trim(), sub.name))) }
             if (name != null) SheetRow(Icons.Communities, "Go to r/$name") { onOpen(Links.webUrl(FeedRef.Sub(name))) }
+        }
+    }
+}
+
+/** The Reddit tab when RedReader does the reading: choose a place here, and it opens there. Back returns here. */
+@Composable
+fun HomeScreen(data: AppData, onOpen: (String) -> Unit) {
+    val context = LocalContext.current
+    val look = LocalLook.current
+    var menu by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        ScreenBar("Reddit") {
+            Box {
+                IconAction(Icons.More, "More") { menu = true }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text("Open RedReader") }, leadingIcon = { Icon(Icons.Reader, null) }, onClick = { menu = false; RedReader.start(context) })
+                    DropdownMenuItem(text = { Text("Use Reddit's website instead") }, leadingIcon = { Icon(Icons.Loop, null) }, onClick = { menu = false; data.change { it.copy(readIn = ReadIn.WEBSITE) } })
+                }
+            }
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().padding(bottom = 24.dp).testTag("home")) {
+            SearchBox(null, Modifier) { look.buzz(); onOpen(it) }
+            Spacer(Modifier.size(14.dp))
+            FeedList(null, null, data) { look.buzz(); onOpen(it) }
+            SectionTitle("How this works")
+            Text(
+                "What you choose opens in RedReader, a separate app that reads Reddit without its website or a sign-in. The first time, open RedReader once, accept its terms and choose \"Be anonymous\".",
+                Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton({ RedReader.start(context) }, Modifier.padding(horizontal = 8.dp)) { Text("Open RedReader") }
         }
     }
 }

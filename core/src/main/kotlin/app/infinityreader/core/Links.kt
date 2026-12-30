@@ -110,6 +110,14 @@ object Links {
         return "$WEB/r/$path/${sort.path}/" + if (sort.usesTime) "?t=${time.param}" else ""
     }
 
+    /** The same address as RedReader reads it, or null if it is not a Reddit address that is safe to hand over. */
+    fun forRedReader(url: String): String? {
+        if (!isReddit(url) || !isSafeToOpen(url)) return null
+        val search = (parseReddit(url) as? RedditLink.ToFeed)?.ref as? FeedRef.Search
+        // Without "on" it would search all of Reddit and not say so.
+        return if (search?.community != null) webUrl(search).replace("restrict_sr=1", "restrict_sr=on") else sanitize(url)
+    }
+
     fun webUrl(post: Post): String = "$WEB/comments/${post.id}/"
 
     /** A readable title from the address alone, for the moment before the page has one. */

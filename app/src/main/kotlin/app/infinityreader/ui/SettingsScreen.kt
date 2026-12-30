@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.infinityreader.AppData
+import app.infinityreader.RedReader
 import app.infinityreader.BuildConfig
 import app.infinityreader.canUseDynamicColour
 import app.infinityreader.core.AppSettings
@@ -62,6 +63,7 @@ import app.infinityreader.core.FeedLayout
 import app.infinityreader.core.FilterRules
 import app.infinityreader.core.LiveStyle
 import app.infinityreader.core.OpenIn
+import app.infinityreader.core.ReadIn
 import app.infinityreader.core.Palette
 import app.infinityreader.core.PostType
 import app.infinityreader.core.Sort
@@ -132,6 +134,10 @@ private fun LookPage(s: AppSettings, set: ((AppSettings) -> AppSettings) -> Unit
 
 @Composable
 private fun BrowsingPage(s: AppSettings, set: ((AppSettings) -> AppSettings) -> Unit) {
+    val context = LocalContext.current
+    Choice("Read Reddit in", ReadIn.entries, s.readIn, { it.label }) { v -> set { it.copy(readIn = v) } }
+    if (!RedReader.isInstalled(context)) ActionRow("Get RedReader", "Free, by another developer. Native reading with no sign-in") { openOutside(context, RedReader.STORE, false) }
+    SectionTitle("Reddit's website")
     Toggle("One-handed bar", "Moves the feed bar to the bottom of the screen", s.oneHanded) { v -> set { it.copy(oneHanded = v) } }
     Toggle("Hide Reddit's own top bar", "This app's bar already has search and a menu", s.hideSiteBar) { v -> set { it.copy(hideSiteBar = v) } }
     SectionTitle("Tabs")
